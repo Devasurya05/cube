@@ -30,41 +30,52 @@ Before writing any code in a new conversation on this project, confirm:
 
 Browser-based Rubik's Cube practice/competitive platform. See `VISION.md` for product intent, `ARCHITECTURE.md` for the full technical constitution. Development proceeds phase-by-phase per `ROADMAP.md`; each phase requires the owner's explicit approval before the next begins.
 
-## 3. Tech Stack — as actually installed (Phase 0)
+## 3. Tech Stack — as actually installed (Phase 0–2)
 
 Pinned stack is `ARCHITECTURE.md` §1. Versions actually resolved by `pnpm install` in this session (`pnpm-lock.yaml` is authoritative if this drifts):
 
-| Package                        | Resolved version |
-| ------------------------------ | ---------------- |
-| pnpm (packageManager)          | 9.15.9           |
-| typescript                     | 5.9.3            |
-| eslint                         | 9.39.5           |
-| typescript-eslint              | 8.65.0           |
-| prettier                       | 3.9.6            |
-| husky                          | 9.1.7            |
-| lint-staged                    | 15.5.2           |
-| vite (apps/web)                | 5.4.21           |
-| vitest                         | 2.1.9            |
-| react / react-dom              | ^18.3.1          |
-| @vitest/coverage-v8            | ^2.1.4           |
-| @types/node (cube-engine only) | ^22.9.0          |
+| Package                        | Resolved version                                                           |
+| ------------------------------ | -------------------------------------------------------------------------- |
+| pnpm (packageManager)          | 9.15.9                                                                     |
+| typescript                     | 5.9.3                                                                      |
+| eslint                         | 9.39.5                                                                     |
+| typescript-eslint              | 8.65.0                                                                     |
+| prettier                       | 3.9.6                                                                      |
+| husky                          | 9.1.7                                                                      |
+| lint-staged                    | 15.5.2                                                                     |
+| vite (apps/web)                | 5.4.21                                                                     |
+| vitest                         | 2.1.9                                                                      |
+| react / react-dom              | ^18.3.1                                                                    |
+| @vitest/coverage-v8            | ^2.1.4 (both packages as of Phase 2)                                       |
+| @types/node (cube-engine only) | ^22.9.0                                                                    |
+| three                          | 0.165.0 (see note below — not latest)                                      |
+| @react-three/fiber             | ^8 (8.18.0) — React-18-compatible major, not latest (v9 requires React 19) |
+| @react-three/drei              | ^9 (9.122.0) — matches fiber v8                                            |
+| zustand                        | ^5.0.14                                                                    |
+| @react-three/test-renderer     | 8.2.4, dev-only (`docs/DECISIONS.md` D-017)                                |
 
 Newer majors of most dev tools were available at install time (pnpm itself has a v11 out) but were **not** taken — `ARCHITECTURE.md` §1 pins majors/behavior, not an obligation to chase latest. Don't bump majors without a reason tied to an actual need.
+
+**`@react-three/fiber`/`@react-three/drei` version note (Phase 2):** the latest majors (fiber v9, drei v10) require React 19; since React is pinned to 18 (`ARCHITECTURE.md` §1), the `^8`/`^9` majors were installed instead — these are React-18-compatible and still actively maintained (fiber 8.18.0 published 2026-07-08). Do not bump these to the latest major without also revisiting the React 18 pin (a §12 stack decision).
+
+**`three` version note (Phase 2):** installed at `0.165.0`, not the latest (`0.185.1` at the time). The latest `three` triggers a `THREE.Clock` deprecation warning inside `@react-three/fiber@8.x`'s internal render loop (fiber v8 wasn't built against three's newest internals) — harmless functionally, but it violates the "no console warnings" Definition of Done, and only appears under Vitest/`@react-three/test-renderer` (not in the real browser, confirmed via the dev server — see `docs/TASKS.md` Session 3). `0.165.0` doesn't trigger it. Revisit this pairing if `@react-three/fiber` ever moves past v8.
 
 **Deno** (Phase 1): not an npm dependency — installed locally via the official installer to `C:\Users\DELL\.deno\bin\deno.exe` (outside the repo, used only to test `deno_test.ts` before pushing). CI installs its own copy via `denoland/setup-deno@v2`, independent of this. Currently `deno 2.9.3`.
 
 ## 4. Environment & Configuration
 
-| Name                  | Purpose                         | Value                                                                                                                                                                                                                                                                                                                                                                                                                            | Where                                 |
-| --------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| GitHub repo           | Remote origin                   | `https://github.com/Devasurya05/cube` (public)                                                                                                                                                                                                                                                                                                                                                                                   | `git remote -v`                       |
-| Cloudflare Pages URL  | Live deployed placeholder       | `https://cube-4ta.pages.dev`                                                                                                                                                                                                                                                                                                                                                                                                     | Cloudflare dashboard (user's account) |
-| Branch protection     | Required status check on `main` | Enabled by the user via GitHub Settings → Branches                                                                                                                                                                                                                                                                                                                                                                               | GitHub repo settings                  |
-| Git credential helper | Used for `git push` auth        | `manager` (Git Credential Manager, Windows) — already cached, no interactive login needed                                                                                                                                                                                                                                                                                                                                        | `git config credential.helper`        |
-| Local `pnpm` shim     | Workaround only                 | `C:\Users\DELL\bin\pnpm` — a one-line script forwarding to `corepack pnpm "$@"`. Needed because `corepack enable` fails in this sandbox (no write access to `C:\Program Files\nodejs`), so a bare `pnpm` command isn't otherwise on PATH here. **Not part of the repo** — lives outside it in the user's personal bin dir (already on PATH). CI does not need this; `pnpm/action-setup` handles it properly on GitHub's runners. | Outside repo, local machine only      |
-| No secrets exist yet  | —                               | Phase 5 (Supabase) will introduce the first real secrets (anon key is public/client-side by design per `ARCHITECTURE.md` §11; no server secret should ever land in the repo or client bundle)                                                                                                                                                                                                                                    | N/A until Phase 5                     |
+| Name                                               | Purpose                         | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Where                                 |
+| -------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| GitHub repo                                        | Remote origin                   | `https://github.com/Devasurya05/cube` (public)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `git remote -v`                       |
+| Cloudflare Pages URL                               | Live deployed placeholder       | `https://cube-4ta.pages.dev`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Cloudflare dashboard (user's account) |
+| Branch protection                                  | Required status check on `main` | Enabled by the user via GitHub Settings → Branches                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | GitHub repo settings                  |
+| Git credential helper                              | Used for `git push` auth        | `manager` (Git Credential Manager, Windows) — already cached, no interactive login needed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `git config credential.helper`        |
+| Local `pnpm` shim                                  | Workaround only                 | `C:\Users\DELL\bin\pnpm` — a one-line script forwarding to `corepack pnpm "$@"`. Needed because `corepack enable` fails in this sandbox (no write access to `C:\Program Files\nodejs`), so a bare `pnpm` command isn't otherwise on PATH here. **Not part of the repo** — lives outside it in the user's personal bin dir (already on PATH). CI does not need this; `pnpm/action-setup` handles it properly on GitHub's runners.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Outside repo, local machine only      |
+| Nested `pnpm` calls fail locally (Phase 2 finding) | Workaround needed               | The `pnpm` shim above is a POSIX shell script — it works when _you_ invoke `pnpm` from bash, but when an npm-lifecycle script spawns `pnpm` as a **child process** (e.g. root `"typecheck": "pnpm -r run typecheck"` calling `pnpm` again internally), that child spawn goes through `cmd.exe`, which cannot execute a shebang script → `'pnpm' is not recognized`. Workaround (matches Session 1/2 precedent): run the direct form locally, e.g. `pnpm -r run typecheck` / `pnpm -r run test` / `pnpm -r run build`, instead of the root `pnpm typecheck`/`pnpm test`/`pnpm build` aliases. **CI is unaffected** (`pnpm/action-setup` puts a real binary on PATH, so nested calls work there). The one place this bit us for real: the root `"prepare"` script (which npm/pnpm _does_ run via this nested mechanism on every `pnpm install`) — fixed by having `prepare` call `tsc` directly (see below) instead of `pnpm --filter cube-engine run build`. | Outside repo, local machine only      |
+| Local Lighthouse CLI                               | Ad-hoc perf checks              | `npx lighthouse <url> --chrome-flags="--headless --no-sandbox" --preset=desktop --only-categories=performance` works in this sandbox (Lighthouse 13.4.1, resolved on demand — not a repo dependency). Chrome teardown sometimes throws after the JSON is already written; the output file is still valid. Not wired into CI.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Ad-hoc, not part of the repo          |
+| No secrets exist yet                               | —                               | Phase 5 (Supabase) will introduce the first real secrets (anon key is public/client-side by design per `ARCHITECTURE.md` §11; no server secret should ever land in the repo or client bundle)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | N/A until Phase 5                     |
 
-## 5. Folder Structure (as of Phase 1 completion)
+## 5. Folder Structure (as of Phase 2 completion)
 
 ```
 /
@@ -72,19 +83,36 @@ Newer majors of most dev tools were available at install time (pnpm itself has a
 │   ├── VISION.md            # product vision — source of truth, don't touch casually
 │   ├── ARCHITECTURE.md      # technical constitution — binding, don't touch casually
 │   ├── ROADMAP.md           # phase-by-phase build order + checklists
-│   ├── DECISIONS.md         # append-only architectural decision log (D-001..D-016 so far)
+│   ├── DECISIONS.md         # append-only architectural decision log (D-001..D-017 so far)
 │   ├── SESSION_HANDOFF.md   # this file
 │   └── TASKS.md             # phase status rollup + session log + resume prompt
-├── apps/web/                # React 18 + Vite SPA — still a Phase 0 placeholder page (Phase 2 builds the real scene)
-│   ├── package.json
+├── apps/web/                # React 18 + Vite SPA — real 3D scene as of Phase 2
+│   ├── package.json         # now depends on cube-engine (workspace:*), three, R3F, drei, zustand
 │   ├── tsconfig.json        # extends ../../tsconfig.base.json, adds DOM lib + jsx
-│   ├── vite.config.ts       # vitest config lives here too (test.environment: jsdom)
-│   ├── vitest.setup.ts      # imports @testing-library/jest-dom/vitest
+│   ├── vite.config.ts       # vitest config lives here too (test.environment: jsdom; coverage thresholds 80% lines/branches, scoped to non-component logic)
+│   ├── vitest.setup.ts      # imports @testing-library/jest-dom/vitest; sets IS_REACT_ACT_ENVIRONMENT for @react-three/test-renderer
+│   ├── README.md            # Phase 2: rendering architecture, theming, dev-panel, testing notes
 │   ├── index.html
 │   └── src/
-│       ├── main.tsx         # React root mount
-│       ├── App.tsx          # placeholder component
-│       └── App.test.tsx     # placeholder RTL test
+│       ├── main.tsx, App.tsx, App.test.tsx   # React root mount + top-level composition
+│       ├── App.css
+│       ├── store/
+│       │   ├── cubeStore.ts, cubeStore.test.ts         # Zustand: cubeState + append-only moveLog for animation
+│       │   └── settingsStore.ts, settingsStore.test.ts # reduced-motion (OS pref OR in-app override)
+│       ├── theme/
+│       │   ├── types.ts              # CubeTheme
+│       │   ├── themes.ts, themes.test.ts   # default / colorblind-safe (Okabe-Ito) / high-contrast
+│       │   └── ThemeContext.tsx      # the one sanctioned use of React Context (ARCHITECTURE §1)
+│       ├── scene/
+│       │   ├── cubeGeometry.ts, cubeGeometry.test.ts   # facelet-string -> 26 cubies; move axis/sign/layer + turn angle
+│       │   ├── useTurnAnimation.ts   # consumes moveLog; displayState + activeLayer + a ref-mutated angle
+│       │   ├── CubieMesh.tsx         # shared geometry + per-theme material cache (disposed on theme change/unmount)
+│       │   ├── Cube.tsx              # imperative per-frame position/rotation; pure store observer
+│       │   ├── CubeScene.tsx         # Canvas, lighting, procedural Stars, OrbitControls (no HDRI/network assets)
+│       │   ├── purity.test.ts        # grep-proof: scene/** never calls applyMove/applyAlg/store setters
+│       │   └── sceneAssertion.test.tsx  # @react-three/test-renderer: mounts real <Cube>, asserts scene matches serialize() for all 27 moves + 20 random scrambles + reduced-motion + rapid-fire
+│       └── devpanel/
+│           ├── DevPanel.tsx, DevPanel.css   # temporary move/scramble/reset/theme/reduced-motion controls — removed in Phase 3
 ├── packages/cube-engine/    # pure logic package — fully implemented as of Phase 1
 │   ├── package.json         # "dependencies": {} — MUST stay empty per ARCHITECTURE §1.2
 │   ├── tsconfig.json        # extends ../../tsconfig.base.json, OVERRIDES to NodeNext module resolution (Deno compat — see §6)
@@ -104,11 +132,12 @@ Newer majors of most dev tools were available at install time (pnpm itself has a
 │       └── *.test.ts                   # 14 test files, 79 tests incl. a 10k-iteration property suite
 ├── .github/workflows/ci.yml # jobs: `ci` (lint/typecheck/test/build) + `cube-engine-deno` (Deno smoke test), parallel
 ├── .husky/pre-commit        # runs `pnpm exec lint-staged`
-├── eslint.config.js         # flat config; includes the cube-engine -> apps/web import ban
+├── eslint.config.js         # flat config; cube-engine -> apps/web import ban, PLUS (Phase 2) apps/web/src/scene/** -> no importing applyMove/applyAlg from cube-engine (scene/**/*.test.* exempted)
 ├── .lintstagedrc.json
 ├── .prettierrc.json / .prettierignore
 ├── .gitignore
-├── package.json              # workspace root; scripts: lint/typecheck/test/build/prepare
+├── package.json              # workspace root; scripts: lint/typecheck/test/build/prepare — prepare now also runs `tsc -p packages/cube-engine/tsconfig.build.json` directly (not via nested pnpm — see §4)
+├── .claude/launch.json       # dev-server preview config (vite.CMD run directly with an absolute root arg — see §4 pnpm/vite notes)
 ├── pnpm-workspace.yaml       # packages: apps/*, packages/*
 ├── tsconfig.base.json        # shared strict compiler options (Bundler resolution — cube-engine overrides this)
 └── pnpm-lock.yaml
@@ -132,10 +161,11 @@ Note: `packages/cube-engine/tsconfig.json` overrides the workspace default modul
 
 ## 8. Current State & Current Focus
 
-- **Branch:** `main`, pushed to `origin/main` (latest commit `0d9618c`).
+- **Branch:** `main`, pushed to `origin/main` (latest commit `2e9bc5e`).
 - **Phase 0 (Repository & Toolchain): complete.**
 - **Phase 1 (The Cube Engine — pure logic): complete.** All eight Success Checklist items verified — see `TASKS.md` Session 2 for exact verification detail, including two real bugs the property-test suite caught (corner orientation chirality; a reachability-parity check that needed to account for centers once `x`/`y`/`z` are in the grammar) and a Deno/ESM compatibility fix (`packages/cube-engine` now uses `NodeNext` module resolution, not the workspace default).
-- **Current focus:** awaiting the owner's explicit approval to begin Phase 2 (3D Rendering & Camera). Nothing in Phase 2 has been started.
+- **Phase 2 (3D Rendering & Camera): implementation complete**, pending owner review — see `TASKS.md` Session 3 for full verification detail. Scene, theming, animation queue, orbit camera, and the temporary dev panel are all implemented and tested (90 apps/web tests, 99.29% lines / 95% branches on non-component logic). One checklist item (Lighthouse desktop performance ≥ 90) measured ~85–90 across 10 runs against both a local build and the real deployed Cloudflare preview — a real, modest shortfall, not just sandbox noise — flagged for the owner's decision rather than resolved unilaterally. Two more (p95 frame-time, heap snapshot) couldn't be measured this session at all (Browser-pane compositing limitation) — see Session 3's honest accounting.
+- **Current focus:** awaiting the owner's explicit approval to begin Phase 3 (Input System & Keybinds). Nothing in Phase 3 has been started.
 
 ## 9. Decisions Log
 
