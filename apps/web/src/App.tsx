@@ -1,3 +1,15 @@
+import { DevPanel } from './devpanel/DevPanel';
+import { CubeScene } from './scene/CubeScene';
+import { ThemeProvider } from './theme/ThemeContext';
+import './App.css';
+
 export function App() {
-  return <div>Cube — Phase 0 placeholder</div>;
+  return (
+    <ThemeProvider>
+      <div className="app">
+        <CubeScene />
+        <DevPanel />
+      </div>
+    </ThemeProvider>
+  );
 }

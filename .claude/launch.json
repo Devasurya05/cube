@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "C:\\Users\\DELL\\Cube\\apps\\web\\node_modules\\.bin\\vite.CMD",
+      "runtimeArgs": ["C:\\Users\\DELL\\Cube\\apps\\web"],
+      "port": 5173
+    }
+  ]
+}

@@ -28,4 +28,28 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // ARCHITECTURE.md §5: the renderer is a pure observer — it reads the
+    // store and draws it, but never computes engine transitions itself.
+    // Test files are exempt: they legitimately cross-check rendering
+    // helpers against real engine output (see purity.test.ts's own
+    // same exemption).
+    files: ['apps/web/src/scene/**/*.{ts,tsx}'],
+    ignores: ['apps/web/src/scene/**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'cube-engine',
+              importNames: ['applyMove', 'applyAlg'],
+              message:
+                'apps/web/src/scene MUST NOT call applyMove/applyAlg (ARCHITECTURE.md §5 — the renderer is a pure observer; the store computes state).',
+            },
+          ],
+        },
+      ],
+    },
+  },
 );
