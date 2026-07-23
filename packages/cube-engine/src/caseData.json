@@ -1,0 +1,6 @@
+[
+  { "id": "OLL-Sune", "type": "oll", "alg": "R U R' U R U2 R'" },
+  { "id": "OLL-AntiSune", "type": "oll", "alg": "R U2 R' U' R U' R'" },
+  { "id": "OLL-T", "type": "oll", "alg": "R U R' U' R' F R F'" },
+  { "id": "PLL-T", "type": "pll", "alg": "R U R' U' R' F R2 U' R' U' R U R' F'" }
+]

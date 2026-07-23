@@ -32,3 +32,32 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  cube-engine-deno:
+    # Phase 1 (ROADMAP.md): proves packages/cube-engine's built output runs
+    # unmodified under Deno, ahead of Phase 5 importing it into a Supabase
+    # Edge Function. --no-check: the build (tsc) already validated types
+    # from source; this job checks runtime behavior of the compiled dist/.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build cube-engine
+        run: pnpm --filter cube-engine build
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Run Deno compatibility smoke test
+        run: deno test --no-check packages/cube-engine/deno_test.ts
