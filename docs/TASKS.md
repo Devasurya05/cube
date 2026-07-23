@@ -14,12 +14,12 @@
 
 - [x] **Phase 0 — Repository & Toolchain** — done, all 6 checklist items verified (see session log below)
 - [x] **Phase 1 — The Cube Engine (pure logic)** — done, all 8 checklist items verified (see session log below)
-- [x] **Phase 2 — 3D Rendering & Camera** — implementation complete; 6 of 7 checklist items independently verified and passing. Lighthouse (≥ 90) measured ~85–90 across 10 runs (local + deployed); investigated (100% of "unused JS" is framework code, not app code) and accepted as an inherent trade-off of the pinned 3D stack + the instant-render product requirement — owner-approved conclusion, not further chased. p95 frame-time and heap-snapshot left **pending manual validation on real hardware** per the owner — see session log below and the owner report
+- [x] **Phase 2 — 3D Rendering & Camera** — implementation complete; 6 of 7 checklist items independently verified and passing. Lighthouse (≥ 90) measured ~85–90 across 10 runs (local + deployed); investigated (100% of "unused JS" is framework code, not app code) and accepted as an inherent trade-off of the pinned 3D stack + the instant-render product requirement — owner-approved conclusion, not further chased. p95 frame-time and heap-snapshot left **pending manual validation on real hardware** per the owner. A post-phase engineering audit found and fixed one real bug (see Session 4) — see session log below and the owner report
 - [ ] Phase 3 — Input System & Keybinds — not started
 - [ ] Phase 4 — Timer, Sessions & Offline Persistence — not started
 - [ ] Phase 5 — Accounts, Cloud Sync & Server Validation — not started
 
-**Current focus:** Phase 2 is complete and was reported to the owner; waiting for explicit approval before starting Phase 3.
+**Current focus:** Phase 2 (including its post-phase audit fixes) is complete and was reported to the owner; waiting for explicit approval before starting Phase 3.
 
 ---
 
@@ -136,6 +136,39 @@
 **Frame-time and heap-snapshot:** per the owner's instruction, left explicitly pending — to be validated manually on real hardware before Phase 2 is considered fully signed off, not approximated or waived here.
 
 **Handoff note for next session:** if this conversation continues, no action needed — pick up at Phase 3 once approved. Phase 2 is otherwise fully signed off pending the owner's manual frame-time/heap-snapshot validation. If resuming in a **new** conversation, use the Resume Prompt below.
+
+### Session 4 — 2026-07-23 — Post-Phase-2 engineering audit
+
+**Owner requested a read-only, Senior-Staff-Engineer-style production readiness audit before starting Phase 3** — architecture drift, code quality, performance, React/R3F patterns, engine purity, security, testing, documentation, maintainability. No code changes during the audit itself; findings reported with severity/why/fix/urgency, then the owner approved a specific subset to actually fix.
+
+**Audit findings (full detail was reported directly to the owner, not duplicated here in full):**
+
+- **No architectural drift.** `packages/cube-engine/src` confirmed untouched since Phase 1 (diffed across every Phase 2 commit). Pure-observer/import-boundary rules still enforced and intact.
+- **High-severity, confirmed bug:** `cubeStore.ts`'s `reset()` rewound `nextSeq` to 0, but `useTurnAnimation`'s private `consumedSeqRef` (which outlives a reset, since `Cube` stays mounted through it in the real app) didn't — so any move dispatched shortly after `reset()` compared as "already consumed" and silently skipped its animation, snapping instantly instead of playing the turn, for as many moves as it took to climb back past the old high-water mark. Reproduced and confirmed with a throwaway test (deleted after use, not committed) before reporting it; the existing 90-test suite never caught it specifically because every test mounts a _fresh_ `Cube` after calling `reset()`, which resets `consumedSeqRef` too and masks the interaction entirely.
+- **Medium finding:** `apps/web/src/scene/cubeGeometry.ts`'s `MOVE_GENERATORS` table is a necessarily independent re-derivation of the engine's internal (unexported) rotation table — currently identical, but nothing detected future drift; existing tests only checked it against manually-hardcoded expectations, not real engine behavior.
+- **Low findings:** three dead exports (`faceOf`/`rowOf`/`colOf`, zero external callers); no dedicated tests for `ThemeContext.tsx` edge cases or the (explicitly temporary) `DevPanel.tsx`.
+- **Security:** `pnpm audit` reports 5 vulnerabilities (1 critical, 1 high, 3 moderate) across `vitest`/`vite`/`esbuild` — all dev-toolchain-only (dev-server request handling), not present in the shipped production bundle, and not exploitable given this project never runs a network-exposed dev server or `vitest --ui`. No patch exists within the pinned majors (already on latest `vite@5.4.21`/`vitest@2.1.9`) — fixing requires a major-version evaluation (vite 5→6, vitest 2→3), which the owner deferred as its own future task rather than doing now.
+- Everything else audited (allocations, re-renders, Zustand/R3F patterns, memoization correctness) came back clean — verified rather than assumed (e.g., confirmed React 18 batches all `set()` calls from a scramble's dispatch loop into one re-render, and that `CubieMesh`'s memoization correctly bails out when `cubies` hasn't structurally changed).
+
+**Fixed, per the owner's explicit approval (this session):**
+
+1. **The reset/seq bug.** `cubeStore.ts`'s `reset()` no longer resets `nextSeq` — seq stays globally monotonic for the store's lifetime, which is all the fix requires (nothing else reads or depends on seq restarting at 0; confirmed via grep before changing it).
+2. **Regression tests for it**, at two levels: a unit-level test in `cubeStore.test.ts` (seq after a post-reset dispatch must exceed the highest seq from before the reset) and an integration-level test in `sceneAssertion.test.tsx` that reproduces the exact real-app scenario (mount once, scramble, reset, dispatch, assert an actual mid-rotation frame occurs — not just that the final state is correct, which the bug's own instant-snap behavior would have satisfied anyway). Verified both by temporarily reverting the fix and confirming they fail, then restoring it and confirming they pass — a real regression guard, not a test that happens to pass either way. This also surfaced and fixed a second, pre-existing test (`caps the move log at 512 entries`) that had been silently relying on `nextSeq` starting at 0 — rewrote it to assert the log's _shape_ (strictly consecutive seq) instead of an absolute value.
+3. **The `MOVE_GENERATORS` drift guard**, in `cubeGeometry.test.ts`: for all 9 move bases, applies a real quarter turn via `applyMove` from a scrambled state, tracks each piece's actual before/after position (via its unique sticker-color combination), and cross-checks that `moveAffectsPosition` correctly predicts which pieces move and that applying the predicted rotation formula (axis + angle) to a piece's old position lands exactly on its real new position — with one documented, verified exception (a center sitting exactly on the rotation axis is a geometric fixed point that still "affects" for animation purposes, true for both a face turn's own center and a whole-cube rotation's two axis-aligned centers). Verified this test actually catches drift by temporarily corrupting `R`'s sign in `cubeGeometry.ts`, confirming the test failed with a clear message, then reverting.
+4. **Removed the three dead exports** (`faceOf`/`rowOf`/`colOf` — now file-private). Confirmed via `tsc --noEmit` that nothing outside the file referenced them.
+5. **Added `ThemeContext.test.tsx`** (3 tests): throws outside a `ThemeProvider`, switches themes by id, falls back to `defaultTheme` for an unrecognized id. `ThemeContext.tsx` branch coverage went from 66.66% to 100%.
+
+**Deliberately not fixed (owner's call, or judged out of scope for "right now"):** the vite/vitest major-version security bump (real upgrade risk, not a quick patch); `DevPanel.tsx` tests (temporary code, removed in Phase 3 anyway).
+
+**Verified (exact commands):**
+
+- `pnpm lint` / `pnpm -r run typecheck` / `pnpm -r run build` — all clean; bundle unchanged at 273.43 KB gzip.
+- `pnpm -r run test` — cube-engine unchanged (79 tests, still untouched); apps/web **104 tests** (up from 90), coverage **99.3% lines / 96.72% branches**.
+- Pushed as commit `44210e7`; confirmed both GitHub Actions jobs (`ci` and `cube-engine-deno`) green on GitHub's own runners (run `30016211941`).
+
+**Result:** one real, user-reachable, high-severity bug found and fixed with verified regression coverage; one real maintainability gap (silent-drift risk between the engine's and renderer's rotation tables) closed with a verified drift guard; three dead exports removed; one testing gap (ThemeContext) closed. Phase 2 is now genuinely more production-ready than when it was first reported complete — this is exactly the value of doing the audit before moving on rather than after.
+
+**Handoff note for next session:** if this conversation continues, no action needed — pick up at Phase 3 once approved. If resuming in a **new** conversation, use the Resume Prompt below.
 
 ---
 
