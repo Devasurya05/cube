@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { applyAlg, createSolvedState, parseAlg, serialize } from 'cube-engine';
+import {
+  applyAlg,
+  applyMove,
+  createSolvedState,
+  parseAlg,
+  serialize,
+  type MoveBase,
+} from 'cube-engine';
 import {
   cubiesFromFacelets,
   faceletPosition,
   moveAffectsPosition,
   moveAxis,
   turnAngle,
+  type Axis,
+  type Cubie,
   type Face,
+  type Vec3,
 } from './cubeGeometry';
 
 describe('cubiesFromFacelets', () => {
@@ -124,5 +134,104 @@ describe('turnAngle', () => {
   it('double moves are a half turn in the base direction', () => {
     expect(turnAngle({ base: 'R', suffix: '2' })).toBeCloseTo(-Math.PI);
     expect(turnAngle({ base: 'U', suffix: '2' })).toBeCloseTo(-Math.PI);
+  });
+});
+
+describe('cross-check against real engine behavior (drift guard)', () => {
+  // apps/web independently re-derives the engine's rotation convention from
+  // the *public* README tables (ARCHITECTURE.md §3.4 keeps the engine's own
+  // GENERATORS table unexported). Every other test above checks this file's
+  // functions against manually-written expectations, which would stay green
+  // even if the engine's actual convention ever changed underneath it — a
+  // silent visual bug (the cube spinning the wrong way), not a thrown error.
+  // These tests instead cross-check moveAffectsPosition/moveAxis/turnAngle
+  // against what applyMove *actually does*.
+
+  function cubieIdentity(cubie: Cubie): string {
+    return cubie.stickers
+      .map((s) => s.color)
+      .sort()
+      .join('');
+  }
+
+  function rotate(p: Vec3, axis: Axis, angle: number): Vec3 {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    if (axis === 'x') return { x: p.x, y: p.y * cos - p.z * sin, z: p.y * sin + p.z * cos };
+    if (axis === 'y') return { x: p.z * sin + p.x * cos, y: p.y, z: p.z * cos - p.x * sin };
+    return { x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos, z: p.z };
+  }
+
+  function round(p: Vec3): Vec3 {
+    // `+ 0` normalizes -0 to +0 (Math.round can produce -0 for tiny negative
+    // floating-point residue), so toEqual doesn't spuriously fail on sign.
+    return { x: Math.round(p.x) + 0, y: Math.round(p.y) + 0, z: Math.round(p.z) + 0 };
+  }
+
+  const ALL_BASES: readonly MoveBase[] = ['U', 'D', 'L', 'R', 'F', 'B', 'x', 'y', 'z'];
+
+  it.each(ALL_BASES)('%s: moveAffectsPosition/moveAxis/turnAngle match applyMove', (base) => {
+    // A scrambled (not solved) starting state: every piece keeps a unique
+    // sticker-color combination either way, but this avoids relying on any
+    // solved-state symmetry to make the check meaningful.
+    const before = applyAlg(createSolvedState(), parseAlg("R U R' U' F2 D L' B"));
+    const after = applyMove(before, { base, suffix: undefined });
+
+    const beforeCubies = cubiesFromFacelets(serialize(before));
+    const afterByIdentity = new Map(
+      cubiesFromFacelets(serialize(after)).map((c) => [cubieIdentity(c), c.position]),
+    );
+
+    const axis = moveAxis(base);
+    const angle = turnAngle({ base, suffix: undefined });
+    let sawAtLeastOneMove = false;
+
+    for (const cubie of beforeCubies) {
+      const newPos = afterByIdentity.get(cubieIdentity(cubie))!;
+      const moved =
+        newPos.x !== cubie.position.x ||
+        newPos.y !== cubie.position.y ||
+        newPos.z !== cubie.position.z;
+
+      if (moved) {
+        sawAtLeastOneMove = true;
+        expect(
+          moveAffectsPosition(base, cubie.position),
+          `${base}: ${JSON.stringify(cubie.position)} moved but was not predicted as affected`,
+        ).toBe(true);
+        expect(
+          round(rotate(cubie.position, axis, angle)),
+          `${base}: predicted rotation of ${JSON.stringify(cubie.position)} doesn't match where it actually moved to`,
+        ).toEqual(newPos);
+        continue;
+      }
+
+      // Not moved. The documented exception: any center sitting exactly ON
+      // the rotation axis is a geometric fixed point (rotating about an
+      // axis never moves points on that axis) even though it physically
+      // rotates in place — true for a face turn's own center (README.md
+      // §5, one fixed point) and for a whole-cube rotation's two
+      // axis-aligned centers alike (e.g. 'x' fixes both the R and L
+      // centers). moveAffectsPosition correctly still reports these as
+      // affected for animation purposes.
+      const isCenter =
+        [cubie.position.x, cubie.position.y, cubie.position.z].filter((c) => c !== 0).length === 1;
+      const isOnRotationAxis =
+        (axis === 'x' && cubie.position.x !== 0) ||
+        (axis === 'y' && cubie.position.y !== 0) ||
+        (axis === 'z' && cubie.position.z !== 0);
+      const isOwnCenterException = isCenter && isOnRotationAxis;
+
+      if (!isOwnCenterException) {
+        expect(
+          moveAffectsPosition(base, cubie.position),
+          `${base}: ${JSON.stringify(cubie.position)} did not move but was predicted as affected`,
+        ).toBe(false);
+      }
+    }
+
+    // Sanity: every base actually moves at least one piece from this state
+    // (guards against the test accidentally validating nothing).
+    expect(sawAtLeastOneMove).toBe(true);
   });
 });

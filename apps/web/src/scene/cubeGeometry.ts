@@ -56,13 +56,13 @@ export function faceletPosition(face: Face, row: number, col: number): Vec3 {
   );
 }
 
-export function faceOf(index: number): Face {
+function faceOf(index: number): Face {
   return FACE_ORDER[Math.floor(index / 9)]!;
 }
-export function rowOf(index: number): number {
+function rowOf(index: number): number {
   return Math.floor((index % 9) / 3);
 }
-export function colOf(index: number): number {
+function colOf(index: number): number {
   return index % 3;
 }
 

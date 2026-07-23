@@ -63,5 +63,12 @@ export const useCubeStore = create<CubeStoreState>((set, get) => ({
     get().dispatchAlg(generateScramble(options));
   },
 
-  reset: () => set({ cubeState: createSolvedState(), moveLog: [], nextSeq: 0 }),
+  // nextSeq is deliberately NOT reset to 0 here: the animation layer
+  // (useTurnAnimation) tracks a private high-water mark of consumed seq
+  // values that outlives a reset (Cube stays mounted across it). If seq
+  // restarted at 0, moves dispatched after a reset would compare as
+  // "already consumed" and silently skip their animation until seq
+  // climbed back past the old mark. Keeping seq globally monotonic for
+  // the store's lifetime avoids that collision entirely.
+  reset: () => set({ cubeState: createSolvedState(), moveLog: [] }),
 }));

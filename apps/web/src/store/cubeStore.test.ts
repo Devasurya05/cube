@@ -70,6 +70,25 @@ describe('useCubeStore', () => {
     }
     const { moveLog } = useCubeStore.getState();
     expect(moveLog).toHaveLength(512);
-    expect(moveLog[moveLog.length - 1]!.seq).toBe(519);
+    // seq is intentionally not tied to an absolute starting value (reset()
+    // never rewinds it — see the regression test below), so assert the
+    // *shape* instead: strictly consecutive, ending at the most recent one.
+    for (let i = 1; i < moveLog.length; i++) {
+      expect(moveLog[i]!.seq).toBe(moveLog[i - 1]!.seq + 1);
+    }
+  });
+
+  it('regression: reset() does not rewind nextSeq, so a move dispatched after reset is still newer than everything consumed before it', () => {
+    // Simulates the real bug: something (the animation layer, in
+    // practice) has already "seen" every seq up through a prior scramble.
+    useCubeStore.getState().scramble(7, 25);
+    const highestSeqBeforeReset = useCubeStore.getState().moveLog.at(-1)!.seq;
+
+    useCubeStore.getState().reset();
+    const [move] = parseAlg('R');
+    useCubeStore.getState().dispatchMove(move!);
+
+    const newEntry = useCubeStore.getState().moveLog.at(-1)!;
+    expect(newEntry.seq).toBeGreaterThan(highestSeqBeforeReset);
   });
 });

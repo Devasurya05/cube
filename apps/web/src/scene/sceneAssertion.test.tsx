@@ -216,4 +216,51 @@ describe('Cube scene matches serialize() output', () => {
     assertSceneMatchesState(renderer, serialize(useCubeStore.getState().cubeState));
     await renderer.unmount();
   });
+
+  it('regression: a move dispatched after reset() still animates on a persistently-mounted Cube', async () => {
+    // Reproduces a real bug: reset() used to rewind the store's nextSeq to
+    // 0, but useTurnAnimation's consumedSeqRef (private to this Cube
+    // instance, which — unlike every other test here — stays mounted
+    // across the reset) kept its old high-water mark. A move dispatched
+    // right after reset() would then compare as "already consumed" and
+    // silently skip its animation, snapping straight to the final state
+    // instead of playing the turn. Every other test in this file mounts a
+    // *fresh* Cube after reset(), which masked this entirely.
+    useCubeStore.getState().reset();
+    const renderer = await mountCube();
+
+    await act(async () => {
+      useCubeStore.getState().scramble(7, 25);
+    });
+    await advance(renderer, 120, 1); // let the scramble fully settle
+
+    await act(async () => {
+      useCubeStore.getState().reset();
+    });
+    await advance(renderer, 5, 1);
+
+    await act(async () => {
+      useCubeStore.getState().dispatchMove({ base: 'R', suffix: undefined });
+    });
+
+    // Advance in small, realistic steps and check whether any cubie is
+    // ever caught mid-rotation (a non-integer position). A real animation
+    // must show at least one such frame; an instant "mirror" snap never
+    // does — that's exactly the failure mode this test guards against.
+    let sawIntermediateFrame = false;
+    for (let i = 0; i < 10 && !sawIntermediateFrame; i++) {
+      await advance(renderer, 1, 1 / 60);
+      for (const p of [...renderer.scene.findAll((n) => n.type === 'Mesh')].map(
+        (m) => m.parent!.instance.position,
+      )) {
+        const isInteger = (v: number) => Math.abs(v - Math.round(v)) < 1e-6;
+        if (!isInteger(p.x) || !isInteger(p.y) || !isInteger(p.z)) sawIntermediateFrame = true;
+      }
+    }
+    expect(sawIntermediateFrame).toBe(true);
+
+    await advance(renderer, 10, 1); // let it finish settling
+    assertSceneMatchesState(renderer, serialize(useCubeStore.getState().cubeState));
+    await renderer.unmount();
+  });
 });
