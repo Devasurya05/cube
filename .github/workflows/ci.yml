@@ -33,6 +33,30 @@ jobs:
       - name: Build
         run: pnpm build
 
+  e2e:
+    # ROADMAP.md Phase 3: first Playwright smoke suite. Separate job (not
+    # a step in `ci`) so its browser-binary install doesn't slow down the
+    # main lint/typecheck/test/build gate on every push.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: pnpm --filter web exec playwright install --with-deps chromium
+
+      - name: Run E2E smoke suite
+        run: pnpm --filter web run test:e2e
+
   cube-engine-deno:
     # Phase 1 (ROADMAP.md): proves packages/cube-engine's built output runs
     # unmodified under Deno, ahead of Phase 5 importing it into a Supabase

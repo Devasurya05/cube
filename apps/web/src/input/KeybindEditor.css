@@ -1,0 +1,113 @@
+.keybind-editor {
+  color: #e6e6ea;
+  font-family: system-ui, sans-serif;
+  font-size: 0.8rem;
+}
+
+.keybind-editor__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.keybind-editor__header h3 {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.keybind-editor__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.keybind-editor__list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.3rem;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.keybind-editor__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+  background: #16171d;
+  border: 1px solid #2a2b33;
+  border-radius: 4px;
+  padding: 0.2rem 0.4rem;
+}
+
+.keybind-editor__move {
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.keybind-editor button,
+.keybind-editor input[type='file'] {
+  cursor: pointer;
+}
+
+.keybind-editor__row button,
+.keybind-editor__capture {
+  min-width: 3.2rem;
+  text-align: center;
+  background: #1b1c22;
+  color: inherit;
+  border: 1px solid #33343d;
+  border-radius: 4px;
+  padding: 0.15rem 0.3rem;
+  font: inherit;
+}
+
+.keybind-editor__row button:hover {
+  background: #2a2b33;
+}
+
+.keybind-editor__capture {
+  outline: 2px solid #4d7cff;
+}
+
+.keybind-editor__import {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  background: #1b1c22;
+  color: inherit;
+  border: 1px solid #33343d;
+  border-radius: 4px;
+  padding: 0.25rem 0.4rem;
+  font: inherit;
+}
+
+.keybind-editor__import input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.keybind-editor__header > .keybind-editor__actions > button {
+  background: #1b1c22;
+  color: inherit;
+  border: 1px solid #33343d;
+  border-radius: 4px;
+  padding: 0.25rem 0.4rem;
+  font: inherit;
+}
+
+.keybind-editor__header > .keybind-editor__actions > button:hover {
+  background: #2a2b33;
+}
+
+.keybind-editor__error {
+  margin: 0.4rem 0 0;
+  color: #ff8a8a;
+}

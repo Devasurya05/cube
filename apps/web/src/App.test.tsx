@@ -11,9 +11,9 @@ vi.mock('./scene/CubeScene', () => ({
 }));
 
 describe('App', () => {
-  it('renders the cube scene and the temporary dev panel', () => {
+  it('renders the cube scene and the settings panel', () => {
     render(<App />);
     expect(screen.getByTestId('cube-scene-stub')).toBeInTheDocument();
-    expect(screen.getByLabelText(/temporary developer move panel/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/cube settings/i)).toBeInTheDocument();
   });
 });

@@ -1,0 +1,68 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createSolvedState, isSolved } from 'cube-engine';
+import { useCubeStore } from '../store/cubeStore';
+import { useKeybindStore } from '../input/keybindStore';
+import { useSettingsStore } from '../store/settingsStore';
+import { defaultTheme } from '../theme/themes';
+import { ThemeProvider } from '../theme/ThemeContext';
+import { SettingsPanel } from './SettingsPanel';
+
+function renderPanel() {
+  return render(
+    <ThemeProvider>
+      <SettingsPanel />
+    </ThemeProvider>,
+  );
+}
+
+afterEach(() => cleanup());
+
+beforeEach(() => {
+  useCubeStore.getState().reset();
+  useSettingsStore.setState({ reducedMotionOverride: false, systemReducedMotion: false });
+  localStorage.clear();
+  useKeybindStore.getState().resetToDefault();
+});
+
+describe('SettingsPanel', () => {
+  it('Scramble dispatches a non-trivial algorithm', () => {
+    renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Scramble' }));
+    expect(useCubeStore.getState().moveLog.length).toBeGreaterThan(0);
+    expect(isSolved(useCubeStore.getState().cubeState)).toBe(false);
+  });
+
+  it('Reset returns the cube to solved with an empty move log', () => {
+    renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Scramble' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(useCubeStore.getState().cubeState).toEqual(createSolvedState());
+    expect(useCubeStore.getState().moveLog).toEqual([]);
+  });
+
+  it('toggles reduced motion', () => {
+    renderPanel();
+    const checkbox = screen.getByRole('checkbox', { name: /reduced motion/i });
+    expect(checkbox).not.toBeChecked();
+    fireEvent.click(checkbox);
+    expect(useSettingsStore.getState().reducedMotionOverride).toBe(true);
+  });
+
+  it('switches theme via the select', () => {
+    renderPanel();
+    const select = screen.getByRole('combobox', { name: /theme/i });
+    expect(select).toHaveValue(defaultTheme.id);
+    fireEvent.change(select, { target: { value: 'high-contrast' } });
+    expect(select).toHaveValue('high-contrast');
+  });
+
+  it('the keybind editor is collapsed by default and expands on toggle', () => {
+    renderPanel();
+    expect(screen.queryByText('Keybinds', { selector: 'h3' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /keybinds/i }));
+    expect(screen.getByText('Keybinds', { selector: 'h3' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /keybinds/i }));
+    expect(screen.queryByText('Keybinds', { selector: 'h3' })).not.toBeInTheDocument();
+  });
+});

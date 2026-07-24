@@ -1,4 +1,4 @@
-.dev-panel {
+.settings-panel {
   position: absolute;
   bottom: 0;
   left: 0;
@@ -9,38 +9,19 @@
   font-family: system-ui, sans-serif;
   font-size: 0.8rem;
   backdrop-filter: blur(4px);
+  max-height: 60vh;
+  overflow-y: auto;
 }
 
-.dev-panel__note {
-  margin: 0 0 0.5rem;
-  opacity: 0.7;
-}
-
-.dev-panel__grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-bottom: 0.5rem;
-}
-
-.dev-panel__row {
-  display: flex;
-  gap: 0.15rem;
-}
-
-.dev-panel__row button {
-  min-width: 2.4rem;
-}
-
-.dev-panel__actions {
+.settings-panel__row {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   flex-wrap: wrap;
 }
 
-.dev-panel button,
-.dev-panel select {
+.settings-panel button,
+.settings-panel select {
   cursor: pointer;
   background: #1b1c22;
   color: inherit;
@@ -50,6 +31,10 @@
   font: inherit;
 }
 
-.dev-panel button:hover {
+.settings-panel button:hover {
   background: #2a2b33;
+}
+
+.settings-panel .keybind-editor {
+  margin-top: 0.75rem;
 }

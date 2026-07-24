@@ -21,7 +21,7 @@ export interface Vec3 {
   readonly z: number;
 }
 
-interface FaceGrid {
+export interface FaceGrid {
   readonly normal: Vec3;
   readonly rowDir: Vec3;
   readonly colDir: Vec3;
@@ -37,6 +37,11 @@ const FACE_GRIDS: Record<Face, FaceGrid> = {
   R: { normal: { x: 1, y: 0, z: 0 }, rowDir: { x: 0, y: 1, z: 0 }, colDir: { x: 0, y: 0, z: 1 } },
   L: { normal: { x: -1, y: 0, z: 0 }, rowDir: { x: 0, y: 1, z: 0 }, colDir: { x: 0, y: 0, z: -1 } },
 };
+
+/** Read access to a face's grid vectors (ARCHITECTURE.md-external consumers: touch input's swipe resolution). */
+export function faceGrid(face: Face): FaceGrid {
+  return FACE_GRIDS[face];
+}
 
 function axisFactor(index: number): number {
   return 1 - index; // row/col 0 -> +1, 1 -> 0, 2 -> -1
@@ -125,6 +130,27 @@ const MOVE_GENERATORS: Record<MoveBase, MoveGenerator> = {
 
 export function moveAxis(base: MoveBase): Axis {
   return MOVE_GENERATORS[base].axis;
+}
+
+/**
+ * Rotates a point by `angle` radians about a coordinate axis, following
+ * the same right-hand-rule convention `Cube.tsx`'s per-frame animation
+ * uses (README.md §6). Shared by the animation loop and by touch input's
+ * swipe-direction resolution so there's exactly one rotation formula to
+ * keep in sync with the engine's convention, not two independently
+ * re-derived ones (see the MOVE_GENERATORS drift guard, docs/TASKS.md
+ * Session 4).
+ */
+export function rotateAboutAxis(p: Vec3, axis: Axis, angle: number): Vec3 {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  if (axis === 'x') {
+    return { x: p.x, y: p.y * cos - p.z * sin, z: p.y * sin + p.z * cos };
+  }
+  if (axis === 'y') {
+    return { x: p.z * sin + p.x * cos, y: p.y, z: p.z * cos - p.x * sin };
+  }
+  return { x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos, z: p.z };
 }
 
 export function moveAffectsPosition(base: MoveBase, position: Vec3): boolean {

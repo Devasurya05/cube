@@ -19,4 +19,12 @@ describe('useSettingsStore', () => {
     expect(useSettingsStore.getState().systemReducedMotion).toBe(true);
     expect(useSettingsStore.getState().reducedMotionOverride).toBe(false);
   });
+
+  it('setInputSuppressed toggles the input-suppression hook', () => {
+    expect(useSettingsStore.getState().inputSuppressed).toBe(false);
+    useSettingsStore.getState().setInputSuppressed(true);
+    expect(useSettingsStore.getState().inputSuppressed).toBe(true);
+    useSettingsStore.getState().setInputSuppressed(false);
+    expect(useSettingsStore.getState().inputSuppressed).toBe(false);
+  });
 });

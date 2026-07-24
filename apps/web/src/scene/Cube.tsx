@@ -1,14 +1,23 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import type { Group } from 'three';
 import { serialize } from 'cube-engine';
 import { useCubeTheme } from '../theme/ThemeContext';
 import { buildCubieMaterials, disposeCubieMaterials, CubieMesh } from './CubieMesh';
-import { cubiesFromFacelets, type Vec3 } from './cubeGeometry';
+import { cubiesFromFacelets, rotateAboutAxis, type Face, type Vec3 } from './cubeGeometry';
 import { useTurnAnimation } from './useTurnAnimation';
 
 function cubieKey(position: Vec3): string {
   return `${position.x},${position.y},${position.z}`;
+}
+
+interface CubeProps {
+  /** See CubieMesh's prop of the same name — forwarded per-cubie with its position. */
+  readonly onStickerPointerDown?: (
+    face: Face,
+    position: Vec3,
+    event: ThreeEvent<PointerEvent>,
+  ) => void;
 }
 
 /**
@@ -17,7 +26,7 @@ function cubieKey(position: Vec3): string {
  * applyMove/applyAlg or writes to any store — grep + ESLint enforce this
  * for the whole scene directory (Phase 2 checklist).
  */
-export function Cube() {
+export function Cube({ onStickerPointerDown }: CubeProps) {
   const { theme } = useCubeTheme();
   const { displayState, activeLayer, angleRef } = useTurnAnimation();
 
@@ -43,30 +52,13 @@ export function Cube() {
   useFrame(() => {
     if (!activeLayer) return;
     const angle = angleRef.current;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
     for (const cubie of cubies) {
       if (!activeLayer.affects(cubie.position)) continue;
       const group = groupsRef.current.get(cubieKey(cubie.position));
       if (!group) continue;
 
-      const { x, y, z } = cubie.position;
-      let nx = x;
-      let ny = y;
-      let nz = z;
-      // Standard right-hand-rule rotation about the move's axis, cyclically
-      // permuted (matches packages/cube-engine/README.md §6's convention).
-      if (activeLayer.axis === 'x') {
-        ny = y * cos - z * sin;
-        nz = y * sin + z * cos;
-      } else if (activeLayer.axis === 'y') {
-        nz = z * cos - x * sin;
-        nx = z * sin + x * cos;
-      } else {
-        nx = x * cos - y * sin;
-        ny = x * sin + y * cos;
-      }
-      group.position.set(nx, ny, nz);
+      const { x, y, z } = rotateAboutAxis(cubie.position, activeLayer.axis, angle);
+      group.position.set(x, y, z);
       group.rotation.set(0, 0, 0);
       group.rotation[activeLayer.axis] = angle;
     }
@@ -84,6 +76,9 @@ export function Cube() {
             if (node) groupsRef.current.set(key, node);
             else groupsRef.current.delete(key);
           }}
+          onStickerPointerDown={(face, event) =>
+            onStickerPointerDown?.(face, cubie.position, event)
+          }
         />
       ))}
     </group>
