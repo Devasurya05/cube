@@ -3,6 +3,7 @@ import { KeybindEditor } from '../input/KeybindEditor';
 import { useKeybindStore } from '../input/keybindStore';
 import { useCubeStore } from '../store/cubeStore';
 import { useReducedMotion, useSettingsStore } from '../store/settingsStore';
+import { useTimerStore } from '../timer/timerStore';
 import { useCubeTheme } from '../theme/ThemeContext';
 import { THEMES } from '../theme/themes';
 import './SettingsPanel.css';
@@ -19,10 +20,24 @@ export function SettingsPanel() {
   const reset = useCubeStore((s) => s.reset);
   const reducedMotion = useReducedMotion();
   const toggleReducedMotion = useSettingsStore((s) => s.toggleReducedMotion);
+  const inspectionEnabled = useSettingsStore((s) => s.inspectionEnabled);
+  const toggleInspectionEnabled = useSettingsStore((s) => s.toggleInspectionEnabled);
+  const settingsStorageWasReset = useSettingsStore((s) => s.storageWasReset);
+  const dismissSettingsStorageNotice = useSettingsStore((s) => s.dismissStorageNotice);
   const { theme, setThemeId } = useCubeTheme();
   const [keybindsOpen, setKeybindsOpen] = useState(false);
   const storageWasReset = useKeybindStore((s) => s.storageWasReset);
   const dismissStorageNotice = useKeybindStore((s) => s.dismissStorageNotice);
+  const timerPhase = useTimerStore((s) => s.phase);
+
+  // The free-play Scramble/Reset buttons predate the Phase 4 timer and
+  // still work exactly as before outside a timed attempt — but firing
+  // either one *during* inspecting/armed/running would corrupt the
+  // in-progress SolveAttempt (a reset mid-solve could never replay back to
+  // a solved state; a fresh scramble mid-attempt invalidates the one
+  // ATTEMPT_CREATED already committed to). Disabled for the same window
+  // timer/SessionPanel.tsx disables session switching for.
+  const attemptActive = timerPhase !== 'idle' && timerPhase !== 'stopped';
 
   return (
     <div className="settings-panel" aria-label="Cube settings">
@@ -34,16 +49,28 @@ export function SettingsPanel() {
           </button>
         </p>
       )}
+      {settingsStorageWasReset && (
+        <p role="status" className="settings-panel__notice">
+          Your saved preferences couldn&rsquo;t be loaded, so defaults were restored.
+          <button type="button" onClick={dismissSettingsStorageNotice}>
+            Dismiss
+          </button>
+        </p>
+      )}
       <div className="settings-panel__row">
-        <button type="button" onClick={() => scramble(Date.now())}>
+        <button type="button" disabled={attemptActive} onClick={() => scramble(Date.now())}>
           Scramble
         </button>
-        <button type="button" onClick={() => reset()}>
+        <button type="button" disabled={attemptActive} onClick={() => reset()}>
           Reset
         </button>
         <label>
           <input type="checkbox" checked={reducedMotion} onChange={toggleReducedMotion} />
           Reduced motion
+        </label>
+        <label>
+          <input type="checkbox" checked={inspectionEnabled} onChange={toggleInspectionEnabled} />
+          15s inspection
         </label>
         <label>
           Theme

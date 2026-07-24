@@ -48,12 +48,17 @@ const ARROW_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * A bindable key token is exactly what ARCHITECTURE.md §7 allows: a single
- * printable character (matched against `KeyboardEvent.key`, including the
- * literal space character) or one of the four arrow keys. No modifier
- * combinations in v1.
+ * A bindable key token is what ARCHITECTURE.md §7 allows — a single
+ * printable character or one of the four arrow keys — minus the space bar,
+ * which ARCHITECTURE.md §8 reserves as the timer's dedicated arm/release/
+ * stop key (timer/useTimerKeys.ts hardcodes it independent of this store).
+ * Binding a move to Space would make every keydown ambiguous between
+ * "turn a face" and "arm/stop the timer"; excluding it here is what keeps
+ * "move keys always just move" (the owner's Phase 4 decision) true for
+ * every possible keymap, not only the shipped default.
  */
 export function isValidKeyToken(key: string): boolean {
+  if (key === ' ') return false;
   return ARROW_KEYS.has(key) || key.length === 1;
 }
 

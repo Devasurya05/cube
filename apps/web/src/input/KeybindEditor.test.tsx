@@ -91,6 +91,15 @@ describe('KeybindEditor', () => {
     expect(useKeybindStore.getState().bindings.U).toBe(DEFAULT_KEY_BINDINGS.U);
   });
 
+  it('rejects capturing the space bar, naming it as reserved for the timer', () => {
+    render(<KeybindEditor />);
+    fireEvent.click(screen.getByRole('button', { name: 'Rebind move U, currently bound to u' }));
+    const capture = screen.getByLabelText('Press a key to bind to move U');
+    fireEvent.keyDown(capture, { key: ' ' });
+    expect(screen.getByRole('alert')).toHaveTextContent(/reserved for the timer/i);
+    expect(useKeybindStore.getState().bindings.U).toBe(DEFAULT_KEY_BINDINGS.U);
+  });
+
   it('Reset to defaults restores the default keymap', () => {
     render(<KeybindEditor />);
     // Mutating the store directly (not through a fired DOM event) needs its

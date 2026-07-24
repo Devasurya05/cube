@@ -4,6 +4,7 @@ import { createSolvedState, isSolved } from 'cube-engine';
 import { useCubeStore } from '../store/cubeStore';
 import { useKeybindStore } from '../input/keybindStore';
 import { useSettingsStore } from '../store/settingsStore';
+import { useTimerStore } from '../timer/timerStore';
 import { defaultTheme } from '../theme/themes';
 import { ThemeProvider } from '../theme/ThemeContext';
 import { SettingsPanel } from './SettingsPanel';
@@ -20,10 +21,16 @@ function renderPanel() {
 
 beforeEach(() => {
   useCubeStore.getState().reset();
-  useSettingsStore.setState({ reducedMotionOverride: false, systemReducedMotion: false });
+  useSettingsStore.setState({
+    reducedMotionOverride: false,
+    systemReducedMotion: false,
+    inspectionEnabled: true,
+    storageWasReset: false,
+  });
   localStorage.clear();
   useKeybindStore.getState().resetToDefault();
   useKeybindStore.setState({ storageWasReset: false });
+  useTimerStore.setState({ phase: 'idle', scrambleAlg: null, lastResult: null });
 });
 
 describe('SettingsPanel', () => {
@@ -48,6 +55,14 @@ describe('SettingsPanel', () => {
     expect(checkbox).not.toBeChecked();
     fireEvent.click(checkbox);
     expect(useSettingsStore.getState().reducedMotionOverride).toBe(true);
+  });
+
+  it('toggles 15s inspection', () => {
+    renderPanel();
+    const checkbox = screen.getByRole('checkbox', { name: /15s inspection/i });
+    expect(checkbox).toBeChecked();
+    fireEvent.click(checkbox);
+    expect(useSettingsStore.getState().inspectionEnabled).toBe(false);
   });
 
   it('switches theme via the select', () => {
@@ -79,5 +94,27 @@ describe('SettingsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(useKeybindStore.getState().storageWasReset).toBe(false);
+  });
+
+  it('shows a dismissible notice when saved preferences failed to load, and hides it once dismissed', () => {
+    useSettingsStore.setState({ storageWasReset: true });
+    renderPanel();
+    expect(screen.getByRole('status')).toHaveTextContent(/preferences couldn.t be loaded/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(useSettingsStore.getState().storageWasReset).toBe(false);
+  });
+
+  it('disables Scramble and Reset while a timed attempt is in progress', () => {
+    useTimerStore.setState({ phase: 'running' });
+    renderPanel();
+    expect(screen.getByRole('button', { name: 'Scramble' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
+  });
+
+  it('re-enables Scramble and Reset once the attempt is idle again', () => {
+    renderPanel();
+    expect(screen.getByRole('button', { name: 'Scramble' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
   });
 });

@@ -4,7 +4,8 @@ import { useSettingsStore } from '../store/settingsStore';
 import { useKeybindStore, moveIdForKey } from './keybindStore';
 import { moveFromId } from './moveIds';
 
-function isTextInputFocused(): boolean {
+/** Exported for timer/useTimerKeys.ts, which needs the identical text-input-focus suppression rule for its own always-on Space/Enter/Escape listener. */
+export function isTextInputFocused(): boolean {
   const el = document.activeElement;
   if (el === null) return false;
   if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;

@@ -4,6 +4,101 @@ React 18 + Vite SPA — rendering, UI, input, timer, persistence, sync. See
 `ARCHITECTURE.md` for the binding rules; this file covers only what a
 future maintainer needs to orient in `src/` that isn't already there.
 
+## Timer, sessions & persistence (Phase 4)
+
+`ARCHITECTURE.md` §8 (timer), §4 (event sourcing), §6 (persistence),
+concretely:
+
+- `timer/timerPhase.ts` — **pure** phase reducer (`idle → inspecting →
+armed → running → stopped`), exhaustively unit-tested over every
+  `(phase, action)` pair. Knows nothing about `SolveAttempt`, events, or
+  time — it only knows phase transitions.
+- `timer/inspectionPenalty.ts` — **pure**: 15s inspection, `>15s` is `+2`,
+  `>17s` is `DNF` (WCA regulation 4b's "exceeds", not "reaches").
+- `timer/timerStore.ts` — orchestrates the phase reducer against a real
+  clock (`performance.now()`) and builds the current attempt's append-only
+  `AnyAttemptEvent[]` log (ATTEMPT_CREATED → optional INSPECTION_STARTED →
+  TIMER_STARTED → MOVE\* → TIMER_STOPPED, with an inspection-overrun
+  PENALTY_APPLIED inserted at TIMER_STARTED when applicable). The event log
+  itself is deliberately **not** reactive Zustand state — nothing needs to
+  observe it live — so it's kept in module-private variables and exposed
+  read-only via `getCurrentAttemptEvents()`/`getElapsedT()` for the UI and
+  tests. Subscribes to `cubeStore`'s `moveLog` only while `running`, turning
+  each newly-dispatched move into a `MOVE` event; a manual "did the cube end
+  up solved" penalty (not an event) is derived at `stopTimer()` time from
+  `isSolved(cubeStore.cubeState)`, since the closed `PENALTY_APPLIED` reason
+  enum (`'inspection-overrun' | 'manual'`) has no slot for "didn't finish."
+  Persists an `'in-progress'` checkpoint to IndexedDB at `TIMER_STARTED`
+  (not on every move — see `timer/attemptRecovery.ts`) and the finalized,
+  `validateAttempt`-checked record at `stopTimer()`.
+- `timer/useTimerKeys.ts` — the timer's own always-on keyboard listener,
+  independent of `input/useKeyboardInput.ts` and **not** gated by
+  `settingsStore.inputSuppressed` (that flag suppresses cube _moves_; this
+  hook's own keys must keep working exactly while moves are suppressed).
+  Holding Space ≥300ms arms; releasing starts. While running, Space, Enter,
+  or Escape stop it — **a bound move key never stops the timer, and Space
+  can never be bound to a move** (`input/keymap.ts`'s `isValidKeyToken`
+  excludes it) — this is a deliberate resolution of an apparent tension
+  between ARCHITECTURE.md §7 (moves fire on their bound keys, always) and
+  §8's "any key stops": the owner's call was "move keys always perform
+  moves; dedicated timer-control keys (Space/Enter/Escape) stop the timer."
+- `timer/timerDisplay.ts` — **pure** display math (countdown/elapsed
+  derivation from the event log's `t` values, centisecond formatting, the
+  screen-reader result announcement text) so `timer/Timer.tsx` stays a thin
+  render, ticked via `requestAnimationFrame` while inspecting/armed/running.
+- `timer/attemptRecovery.ts` — on app start (`App.tsx`'s mount effect, run
+  _before_ `sessionStore.initialize()` so a just-recovered attempt is
+  present in the initial results load), any attempt still `'in-progress'`
+  in IndexedDB means the app closed or reloaded mid-solve; it's finalized
+  as `ATTEMPT_ABORTED` by _appending_ that event (never rewriting the
+  existing ones) rather than left dangling or shown as a phantom result.
+- `stats/stats.ts` — **pure** WCA statistics: `computeSingle`, `computeMean`
+  (a plain average with no drops — used for both a rolling "mean of N" and,
+  called with the whole session, VISION.md's "session mean"),
+  `computeAverage` (Ao5/Ao12: drop best+worst of the most recent N, DNF
+  always sorts as worst, 2+ DNFs in the window makes the average itself
+  DNF), and personal-best variants of both. Penalties are applied inside
+  these functions (`+2` adds 2000ms, `DNF` has no numeric value) — callers
+  pass raw `{ timeMs, penalty }`.
+- `persistence/db.ts` — the `idb` wrapper: `sessions` and `attempts`
+  object stores, versioned (`db.test.ts` proves the v1→v2 upgrade —
+  adding the `by-createdAt` index — preserves existing data, using
+  `fake-indexeddb` to build a real v1 database by hand and then opening it
+  with the real, current `openCubeDB()`). `attempts` is indexed by both
+  `sessionId` (per-session queries) and `createdAt` (chronological). A
+  `StoredAttempt` wraps a `SolveAttempt`'s `events` with apps/web-owned
+  metadata (`sessionId`, `status`, cached `timeMs`/`penalty`/`resultMs`) —
+  cached specifically so stats never need to re-replay every event log on
+  every render.
+- `sessions/sessionStore.ts` — session create/switch/archive, backed by
+  `persistence/`; `results` (the current session's completed/aborted
+  attempts, chronological) is the direct input to `stats/stats.ts`.
+  `recordResult()` is called by `timerStore` right after a successful
+  persist, so the UI updates without a full IndexedDB re-read.
+  `localStorage['cube.lastSessionId']` remembers which session to resume.
+- `sessions/SessionPanel.tsx` — session switcher/create/archive plus the
+  live stats grid and a recent-results list (aborted attempts shown, not
+  hidden — "never a phantom result" cuts both ways: don't fabricate one,
+  but don't silently erase evidence one was interrupted either). Session
+  controls and `settings/SettingsPanel.tsx`'s free-play Scramble/Reset
+  buttons are both disabled while `timerStore.phase` is mid-attempt
+  (`!== 'idle' && !== 'stopped'`) — either would corrupt the in-progress
+  `SolveAttempt`.
+- Preferences (`store/settingsStore.ts`: reduced-motion, the 15s-inspection
+  toggle) are now persisted to `localStorage` — Zod-validated,
+  versioned, with the same "fall back to defaults + a dismissible notice"
+  pattern `input/keybindStore.ts` established in Phase 3.
+- **PWA** (`vite.config.ts`'s `VitePWA(...)`): `registerType: 'autoUpdate'`
+  precaches the app shell for offline repeat visits; `devOptions.enabled`
+  also registers a (simplified) service worker under `vite dev` so
+  `e2e/offline.spec.ts` can test SW _registration_ without a production
+  build — see that file's own comment for why a genuine "reload while
+  offline" proof was instead done manually against `vite preview`
+  (dev-mode serves many unbundled module files on demand, not a finite
+  precache-able `dist/`, so it isn't a faithful signal for that specific
+  property). `public/icon-192.png`/`icon-512.png` are flat-generated
+  (a 3×3 grid, axis-aligned rects only) rather than hand-drawn or sourced.
+
 ## Rendering architecture (Phase 2)
 
 `ARCHITECTURE.md` §5's one-way data flow, concretely:
@@ -156,18 +251,47 @@ affordance beyond the visual scene (VISION.md §2), and also the
 DOM-observable signal (`data-testid="cube-status"`) the Playwright smoke
 suite asserts on.
 
-## E2E (Playwright, Phase 3)
+## E2E (Playwright, Phases 3–4)
 
 `playwright.config.ts` runs Vite's dev server directly on a dedicated port
 (5183, `--strictPort`) rather than through a nested `pnpm` invocation —
 see `docs/SESSION_HANDOFF.md` §4 for why nested `pnpm` calls fail in this
-project's local shim. `e2e/smoke.spec.ts` is the ROADMAP.md Phase 3
-requirement: load the app, apply a known algorithm (`R U R' U'`) via
-simulated keydown events through the real default keymap, confirm the
-cube is no longer reported solved, apply the computed inverse the same
-way, and confirm it's solved again. Run with `pnpm test:e2e` (a separate
-`e2e` job in CI, not a step in the main `ci` job, so its browser-binary
-install doesn't slow down every push).
+project's local shim. Run with `pnpm test:e2e` (a separate `e2e` job in
+CI, not a step in the main `ci` job, so its browser-binary install doesn't
+slow down every push).
+
+- `e2e/smoke.spec.ts` — ROADMAP.md Phase 3: load the app, apply a known
+  algorithm (`R U R' U'`) via simulated keydown events through the real
+  default keymap, confirm the cube is no longer reported solved, apply the
+  computed inverse the same way, and confirm it's solved again.
+- `e2e/timer.spec.ts` — ROADMAP.md Phase 4: real `page.keyboard.down`/`up`
+  with real elapsed time (not a mocked clock — `timer/timerStore.test.ts`
+  already covers the pure logic) proving the 300ms arm threshold and that
+  Space/Enter/Escape all stop a running solve while a bound move key never
+  does. Uses polling assertions (`expect(...).toHaveText(...)`) rather than
+  flat `waitForTimeout` durations wherever a phase transition is being
+  waited on, since the underlying `setTimeout(…, 300)` fires "no earlier
+  than" 300ms and can legitimately land later under load — a flat wait
+  raced against exactly that and was genuinely flaky before this fix.
+- `e2e/offline.spec.ts` — ROADMAP.md Phase 4: a full scramble → inspect →
+  solve → time recorded → stats update flow with `context.setOffline(true)`
+  for the whole thing, then back online to reload and confirm the result
+  survived in real IndexedDB (not fake-indexeddb, and not just in-memory
+  store state). Reads the actual (randomly-seeded) scramble text off the
+  page and solves it for real via its inverse, the same technique as
+  `smoke.spec.ts`. See the file's own comment for why it goes back online
+  before reloading rather than reloading while still offline — that
+  specific "does a repeat visit render with no network" property was
+  verified separately, by hand, against a production `vite preview` build
+  (`vite dev`'s service worker exists to prove registration/precache
+  _wiring_, not to replicate a `generateSW` production build's full
+  offline-reload behavior).
+- `fullyParallel: false` / `workers: 1`: every spec here drives a real
+  WebGL/R3F scene: running several concurrently starves them of CPU/GPU
+  and produces real, load-induced flakiness (observed directly during
+  Phase 4 development — the app failing to render at all within a test's
+  timeout under 4-way parallelism, not a logic bug). The whole suite still
+  finishes in under a minute serially.
 
 Note `e2e/**/*.spec.ts` is deliberately excluded from Vitest's own test
 discovery (`vite.config.ts`) — Vitest's default file glob would otherwise
@@ -186,18 +310,23 @@ also try (and fail) to run Playwright's spec files as Vitest tests.
   `act()` too — see the `advance()` helper at the top of that file. A real
   browser's `requestAnimationFrame` loop doesn't have this issue; it's
   purely a synthetic-renderer testing detail.
-- **RTL auto-cleanup is not wired up** (this project deliberately doesn't
-  set Vitest's `test.globals: true`, so RTL's automatic per-test
-  `afterEach(cleanup)` never registers — it only self-installs when it
-  detects global `describe`/`it`/`afterEach`). Any test file that calls
-  `render()` more than once needs its own `afterEach(() => cleanup())`
-  (see `KeybindEditor.test.tsx`, `SettingsPanel.test.tsx`,
-  `SolvedAnnouncer.test.tsx`) — otherwise later tests' `screen` queries
-  silently match elements left over from earlier, un-unmounted renders.
-  The same applies to `renderHook`: `useKeyboardInput.test.ts` and
-  `useGamepadInput.test.ts` track and call `unmount()` themselves for the
-  same reason (a leaked `window.addEventListener('keydown', …)` would
-  otherwise fire multiple times per simulated keypress in later tests).
+- **RTL auto-cleanup** doesn't self-register (this project deliberately
+  doesn't set Vitest's `test.globals: true`, which is what RTL's automatic
+  per-test `afterEach(cleanup)` normally detects to self-install) — fixed
+  once, centrally, in `vitest.setup.ts`'s own `afterEach(() => cleanup())`,
+  which runs for every test file and covers `renderHook` too (`cleanup()`
+  unmounts through the same internal registry `renderHook` uses). Test
+  files don't need their own `afterEach(cleanup)` or manual
+  `renderHook`-unmount tracking (Phase 3 originally had both duplicated
+  across several files; centralized in Session 8, see `docs/DECISIONS.md`).
+- **IndexedDB in tests**: jsdom has no IndexedDB implementation, so
+  `vitest.setup.ts` imports `fake-indexeddb/auto` globally. Tests that need
+  _isolated, scripted_ DB state (`persistence/*.test.ts`,
+  `timer/timerStore.test.ts`, `sessions/sessionStore.test.ts`, and anything
+  that transitively persists) replace `globalThis.indexedDB` with a fresh
+  `IDBFactory` in `beforeEach` and call `persistence/db.ts`'s
+  `_resetDbForTests()` alongside it, since `openCubeDB()` otherwise caches
+  its connection across tests in the same file.
 - Directly mutating a Zustand store from test code (`useXStore.getState().foo()`)
   while a subscribed component is mounted needs its own `act()` wrapper —
   React doesn't know to flush the resulting re-render otherwise, which

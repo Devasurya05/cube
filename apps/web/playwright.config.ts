@@ -11,7 +11,16 @@ const PORT = 5183;
  */
 export default defineConfig({
   testDir: './e2e',
-  fullyParallel: true,
+  // Every spec here drives a real WebGL/R3F scene (the same cost profile
+  // Session 3/5's performance investigations documented as this stack's
+  // inherent bootstrap/render cost) — running several such tabs concurrently
+  // starves them of CPU/GPU and produces real, load-induced flakiness
+  // (observed directly in Phase 4 development: hint text never rendering
+  // within timeout under 4-way parallelism, not a logic bug). Serial
+  // execution costs under a minute for this suite's size and removes the
+  // whole class of failure outright.
+  fullyParallel: false,
+  workers: 1,
   retries: process.env.CI ? 2 : 0,
   reporter: 'list',
   use: {

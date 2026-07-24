@@ -27,10 +27,9 @@ describe('DEFAULT_KEY_BINDINGS', () => {
 });
 
 describe('isValidKeyToken', () => {
-  it('accepts single printable characters, including space', () => {
+  it('accepts single printable characters', () => {
     expect(isValidKeyToken('u')).toBe(true);
     expect(isValidKeyToken(';')).toBe(true);
-    expect(isValidKeyToken(' ')).toBe(true);
   });
 
   it('accepts the four arrow keys', () => {
@@ -43,6 +42,10 @@ describe('isValidKeyToken', () => {
     expect(isValidKeyToken('Shift+u')).toBe(false);
     expect(isValidKeyToken('Enter')).toBe(false);
     expect(isValidKeyToken('')).toBe(false);
+  });
+
+  it('rejects the space bar — reserved for the timer (ARCHITECTURE.md §8 / timer/useTimerKeys.ts)', () => {
+    expect(isValidKeyToken(' ')).toBe(false);
   });
 });
 

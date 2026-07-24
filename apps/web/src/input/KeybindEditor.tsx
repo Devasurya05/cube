@@ -40,9 +40,11 @@ export function KeybindEditor() {
       return;
     }
     if (!isValidKeyToken(event.key)) {
-      setConflictError(
-        `"${keyLabel(event.key)}" can't be bound — only a single key with no modifiers, Space, or an arrow key is allowed.`,
-      );
+      const reason =
+        event.key === ' '
+          ? 'Space is reserved for the timer'
+          : 'only a single key with no modifiers, or an arrow key, is allowed';
+      setConflictError(`"${keyLabel(event.key)}" can't be bound — ${reason}.`);
       return;
     }
     const result = rebind(id, event.key);

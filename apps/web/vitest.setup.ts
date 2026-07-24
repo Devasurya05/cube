@@ -1,6 +1,12 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
+// jsdom has no IndexedDB implementation; this polyfills a global
+// `indexedDB` for every test (Phase 4: persistence/db.ts and anything that
+// transitively opens the DB). Tests that need isolated/scripted DB state
+// (persistence/db.test.ts and friends) replace `globalThis.indexedDB` with
+// a fresh `IDBFactory` per test and call `_resetDbForTests()` alongside it.
+import 'fake-indexeddb/auto';
 
 // @react-three/test-renderer drives its own React root outside RTL's
 // render(), so React 18 needs this flag told explicitly or every act()

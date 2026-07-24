@@ -1,0 +1,56 @@
+.timer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1rem 1rem 0.5rem;
+  color: #e6e6ea;
+  font-family: system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.timer__scramble {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  color: #c7c8d1;
+}
+
+.timer__display {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 3.5rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.timer--armed .timer__display {
+  color: #6fdc8c;
+}
+
+.timer--running .timer__display {
+  color: #f0c674;
+}
+
+.timer__penalty {
+  margin: 0.15rem 0 0;
+  color: #f0c674;
+  font-size: 0.9rem;
+}
+
+.timer__overrun {
+  margin: 0.15rem 0 0;
+  color: #e5606d;
+  font-size: 0.9rem;
+}
+
+.timer__hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+  color: #9a9ba6;
+}
