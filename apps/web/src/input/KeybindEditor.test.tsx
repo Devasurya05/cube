@@ -1,5 +1,5 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_KEY_BINDINGS, KEYBINDINGS_SCHEMA_VERSION } from './keymap';
 import { useKeybindStore } from './keybindStore';
 import { KeybindEditor } from './KeybindEditor';
@@ -8,12 +8,7 @@ function importInput(): HTMLInputElement {
   return document.querySelector('.keybind-editor__import input[type="file"]') as HTMLInputElement;
 }
 
-// This project's vitest config deliberately doesn't set `test.globals`
-// (see vite.config.ts), so RTL's automatic afterEach-cleanup detection
-// never registers. Without an explicit unmount here, each test's <KeybindEditor>
-// would leak into document.body and the next test's `screen` queries would
-// match duplicates across every leaked render.
-afterEach(() => cleanup());
+// RTL cleanup between tests is registered globally in vitest.setup.ts.
 
 beforeEach(() => {
   localStorage.clear();
@@ -23,13 +18,47 @@ beforeEach(() => {
 describe('KeybindEditor', () => {
   it('renders a row for every one of the 27 moves showing its bound key', () => {
     render(<KeybindEditor />);
-    expect(screen.getByRole('button', { name: 'u' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Rebind move U, currently bound to u' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('U2')).toBeInTheDocument();
+  });
+
+  it('gives every rebind button an accessible name naming both the move and its current key', () => {
+    render(<KeybindEditor />);
+    // A screen reader must be able to distinguish all 27 buttons from each
+    // other — the bare key label alone ("u", "j", "m", ...) doesn't say
+    // which move it controls.
+    expect(
+      screen.getByRole('button', { name: "Rebind move U', currently bound to j" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Rebind move U2, currently bound to m' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Rebind move R, currently bound to r' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Rebind move F2, currently bound to ;' }),
+    ).toBeInTheDocument();
+  });
+
+  it("updates a rebind button's accessible name after a successful rebind", () => {
+    render(<KeybindEditor />);
+    fireEvent.click(screen.getByRole('button', { name: 'Rebind move U, currently bound to u' }));
+    const capture = screen.getByLabelText('Press a key to bind to move U');
+    fireEvent.keyDown(capture, { key: '1' });
+    expect(
+      screen.getByRole('button', { name: 'Rebind move U, currently bound to 1' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Rebind move U, currently bound to u' }),
+    ).not.toBeInTheDocument();
   });
 
   it('rebinds a move to a free key', () => {
     render(<KeybindEditor />);
-    fireEvent.click(screen.getByRole('button', { name: 'u' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rebind move U, currently bound to u' }));
     const capture = screen.getByLabelText('Press a key to bind to move U');
     fireEvent.keyDown(capture, { key: '1' });
     expect(useKeybindStore.getState().bindings.U).toBe('1');
@@ -37,7 +66,7 @@ describe('KeybindEditor', () => {
 
   it('shows an inline conflict error and does not change the binding when the key is taken', () => {
     render(<KeybindEditor />);
-    fireEvent.click(screen.getByRole('button', { name: 'u' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rebind move U, currently bound to u' }));
     const capture = screen.getByLabelText('Press a key to bind to move U');
     fireEvent.keyDown(capture, { key: DEFAULT_KEY_BINDINGS.D });
     expect(screen.getByRole('alert')).toHaveTextContent('already bound to D');
@@ -46,7 +75,7 @@ describe('KeybindEditor', () => {
 
   it('Escape cancels the capture without changing the binding', () => {
     render(<KeybindEditor />);
-    fireEvent.click(screen.getByRole('button', { name: 'u' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rebind move U, currently bound to u' }));
     const capture = screen.getByLabelText('Press a key to bind to move U');
     fireEvent.keyDown(capture, { key: 'Escape' });
     expect(screen.queryByLabelText('Press a key to bind to move U')).not.toBeInTheDocument();
@@ -55,7 +84,7 @@ describe('KeybindEditor', () => {
 
   it('rejects capturing a modifier-combo-shaped key token', () => {
     render(<KeybindEditor />);
-    fireEvent.click(screen.getByRole('button', { name: 'u' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rebind move U, currently bound to u' }));
     const capture = screen.getByLabelText('Press a key to bind to move U');
     fireEvent.keyDown(capture, { key: 'Enter' });
     expect(screen.getByRole('alert')).toHaveTextContent("can't be bound");

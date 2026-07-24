@@ -1,10 +1,10 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { parseAlg } from 'cube-engine';
 import { useCubeStore } from '../store/cubeStore';
 import { SolvedAnnouncer } from './SolvedAnnouncer';
 
-afterEach(() => cleanup());
+// RTL cleanup between tests is registered globally in vitest.setup.ts.
 
 beforeEach(() => {
   useCubeStore.getState().reset();

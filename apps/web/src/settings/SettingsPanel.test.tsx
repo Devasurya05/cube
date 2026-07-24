@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { createSolvedState, isSolved } from 'cube-engine';
 import { useCubeStore } from '../store/cubeStore';
 import { useKeybindStore } from '../input/keybindStore';
@@ -16,13 +16,14 @@ function renderPanel() {
   );
 }
 
-afterEach(() => cleanup());
+// RTL cleanup between tests is registered globally in vitest.setup.ts.
 
 beforeEach(() => {
   useCubeStore.getState().reset();
   useSettingsStore.setState({ reducedMotionOverride: false, systemReducedMotion: false });
   localStorage.clear();
   useKeybindStore.getState().resetToDefault();
+  useKeybindStore.setState({ storageWasReset: false });
 });
 
 describe('SettingsPanel', () => {
@@ -64,5 +65,19 @@ describe('SettingsPanel', () => {
     expect(screen.getByText('Keybinds', { selector: 'h3' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /keybinds/i }));
     expect(screen.queryByText('Keybinds', { selector: 'h3' })).not.toBeInTheDocument();
+  });
+
+  it('shows no storage notice by default', () => {
+    renderPanel();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('shows a dismissible notice when saved keybinds failed to load, and hides it once dismissed', () => {
+    useKeybindStore.setState({ storageWasReset: true });
+    renderPanel();
+    expect(screen.getByRole('status')).toHaveTextContent(/couldn.t be loaded/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(useKeybindStore.getState().storageWasReset).toBe(false);
   });
 });

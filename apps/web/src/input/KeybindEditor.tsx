@@ -120,7 +120,11 @@ export function KeybindEditor() {
                 aria-label={`Press a key to bind to move ${id}`}
               />
             ) : (
-              <button type="button" onClick={() => startListening(id)}>
+              <button
+                type="button"
+                onClick={() => startListening(id)}
+                aria-label={`Rebind move ${id}, currently bound to ${keyLabel(bindings[id] ?? '')}`}
+              >
                 {keyLabel(bindings[id] ?? '')}
               </button>
             )}

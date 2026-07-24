@@ -20,7 +20,6 @@ function makeGamepad(index: number, pressedIndices: readonly number[] = []): Fak
 let pads: readonly (FakeGamepad | null)[] = [];
 let rafCallback: FrameRequestCallback | null = null;
 let rafHandle = 0;
-let unmount: (() => void) | undefined;
 
 function tick(): void {
   const cb = rafCallback;
@@ -28,8 +27,11 @@ function tick(): void {
   cb?.(0);
 }
 
+// RTL cleanup between tests (registered globally in vitest.setup.ts)
+// unmounts this renderHook result too, so no manual unmount tracking is
+// needed here beyond the gamepad-specific stubs cleaned up below.
 function mount(): void {
-  ({ unmount } = renderHook(() => useGamepadInput()));
+  renderHook(() => useGamepadInput());
 }
 
 beforeEach(() => {
@@ -55,8 +57,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  unmount?.();
-  unmount = undefined;
   vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, 'getGamepads');
 });

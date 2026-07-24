@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { isSolved } from 'cube-engine';
 import { useCubeStore } from '../store/cubeStore';
 import { useSettingsStore } from '../store/settingsStore';
@@ -12,21 +12,12 @@ function pressKey(key: string, opts: Partial<KeyboardEventInit> = {}): void {
   );
 }
 
-// `renderHook` isn't auto-unmounted between tests here (RTL's automatic
-// cleanup needs Vitest's `globals: true`, which this project deliberately
-// doesn't enable — see vite.config.ts). Without an explicit unmount, each
-// test's `window.addEventListener('keydown', ...)` would leak into the
-// next test and multiply how many times a single keypress dispatches.
-let unmount: (() => void) | undefined;
-
+// RTL cleanup between tests is registered globally in vitest.setup.ts —
+// it unmounts renderHook results too, so each test's
+// `window.addEventListener('keydown', ...)` doesn't leak into the next.
 function mountKeyboardInput(): void {
-  ({ unmount } = renderHook(() => useKeyboardInput()));
+  renderHook(() => useKeyboardInput());
 }
-
-afterEach(() => {
-  unmount?.();
-  unmount = undefined;
-});
 
 beforeEach(() => {
   useCubeStore.getState().reset();

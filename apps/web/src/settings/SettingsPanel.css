@@ -38,3 +38,15 @@
 .settings-panel .keybind-editor {
   margin-top: 0.75rem;
 }
+
+.settings-panel__notice {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.6rem;
+  color: #f0c674;
+}
+
+.settings-panel__notice button {
+  flex-shrink: 0;
+}

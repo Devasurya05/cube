@@ -57,10 +57,14 @@ the animation layer already covered in Phase 2).
   per §7).
 - `input/keybindStore.ts` — a Zustand store holding the live key→move
   bindings, versioned in `localStorage` (`schemaVersion`, Zod-validated on
-  read; corrupted/outdated storage silently falls back to defaults rather
-  than crashing). `rebind()` only ever applies a change once it's already
-  conflict-free — there is no code path that can persist two moves
-  sharing one key.
+  read). If something was saved but fails to parse/validate (corrupted or
+  from an incompatible schema version), it falls back to defaults rather
+  than crashing _and_ sets `storageWasReset: true`, which `SettingsPanel`
+  surfaces as a small dismissible notice — silently reverting a user's
+  customized keybinds with no explanation would be a confusing surprise. A
+  first-ever visit with nothing saved yet does **not** set this flag.
+  `rebind()` only ever applies a change once it's already conflict-free —
+  there is no code path that can persist two moves sharing one key.
 - `input/useKeyboardInput.ts` — the keydown listener. Ignores OS key-repeat
   (a held key turns the face once, not repeatedly), is suppressed while a
   text input/textarea/select/contenteditable is focused, and checks
@@ -89,11 +93,24 @@ the animation layer already covered in Phase 2).
   `dispatchMove` — it only invokes an `onMove` callback prop supplied from
   outside `scene/` (`App.tsx`, via `CubeScene`'s `onStickerMove` prop),
   keeping the "renderer never mutates store state" rule intact even
-  though this one file needs raycasting/camera access. On a sticker
-  pointerdown, `OrbitControls.enabled` is set to `false` **imperatively
-  through a ref**, not via React state — a direct, synchronous mutation
-  avoids any timing race with OrbitControls' own native pointerdown
-  listener seeing a stale value.
+  though this one file needs raycasting/camera access. Gestures are keyed
+  by the `pointerId` that started them (`tryStartGesture`/`recordGestureMove`/
+  `endGestureTracking`, unit-tested independently of `useThree()`): a
+  second concurrent touch is ignored outright rather than replacing or
+  merging into the first, so it can never corrupt an in-progress gesture —
+  Phase 3 doesn't support simultaneous gestures, but storage is already
+  keyed per-pointer specifically so a later phase adding real multi-touch
+  only needs to relax the single admission check, not redesign the
+  tracking mechanism. On a sticker pointerdown, `OrbitControls.enabled` is
+  set to `false` **imperatively through a ref**, not via React state.
+  This is provably safe regardless of native-listener registration order
+  between this handler and OrbitControls' own pointerdown listener
+  (verified by reading the installed `three-stdlib` OrbitControls source):
+  OrbitControls only ever mutates the camera from its `pointermove`
+  handler (gated on `this.enabled`), never from `pointerdown` (which only
+  records a start reference point) — so by the time any `pointermove` can
+  fire, this handler's synchronous `enabled = false` write (completed
+  within the same `pointerdown` dispatch) has already taken effect.
 - `input/gamepadBindings.ts` + `input/useGamepadInput.ts` — a default
   buttons-only mapping (bumpers/triggers → L/R plain+prime, face buttons →
   U/D plain+prime, d-pad → F/B plain+prime; no analog stick, no haptics,

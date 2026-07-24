@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_KEY_BINDINGS, KEYBINDINGS_SCHEMA_VERSION } from './keymap';
-import { findConflict, moveIdForKey, useKeybindStore } from './keybindStore';
+import { findConflict, loadStoredBindings, moveIdForKey, useKeybindStore } from './keybindStore';
 
 beforeEach(() => {
   localStorage.clear();
@@ -93,6 +93,54 @@ describe('useKeybindStore', () => {
     const result = useKeybindStore.getState().importFromJson(JSON.stringify(corrupt));
     expect(result.ok).toBe(false);
     expect(useKeybindStore.getState().bindings).toEqual(before);
+  });
+});
+
+describe('loadStoredBindings', () => {
+  it('reports no reset for a first-ever visit with nothing saved', () => {
+    localStorage.removeItem('cube.keybindings');
+    const loaded = loadStoredBindings();
+    expect(loaded.wasReset).toBe(false);
+    expect(loaded.bindings).toEqual(DEFAULT_KEY_BINDINGS);
+  });
+
+  it('reports no reset when valid saved bindings load successfully', () => {
+    localStorage.setItem(
+      'cube.keybindings',
+      JSON.stringify({
+        schemaVersion: KEYBINDINGS_SCHEMA_VERSION,
+        bindings: { ...DEFAULT_KEY_BINDINGS, U: '1' },
+      }),
+    );
+    const loaded = loadStoredBindings();
+    expect(loaded.wasReset).toBe(false);
+    expect(loaded.bindings.U).toBe('1');
+  });
+
+  it('reports a reset and falls back to defaults for malformed JSON text', () => {
+    localStorage.setItem('cube.keybindings', '{ not valid json');
+    const loaded = loadStoredBindings();
+    expect(loaded.wasReset).toBe(true);
+    expect(loaded.bindings).toEqual(DEFAULT_KEY_BINDINGS);
+  });
+
+  it('reports a reset and falls back to defaults for schema-invalid content', () => {
+    localStorage.setItem(
+      'cube.keybindings',
+      JSON.stringify({ schemaVersion: 999, bindings: { nonsense: true } }),
+    );
+    const loaded = loadStoredBindings();
+    expect(loaded.wasReset).toBe(true);
+    expect(loaded.bindings).toEqual(DEFAULT_KEY_BINDINGS);
+  });
+});
+
+describe('useKeybindStore storage notice', () => {
+  it('dismissStorageNotice clears storageWasReset', () => {
+    useKeybindStore.setState({ storageWasReset: true });
+    expect(useKeybindStore.getState().storageWasReset).toBe(true);
+    useKeybindStore.getState().dismissStorageNotice();
+    expect(useKeybindStore.getState().storageWasReset).toBe(false);
   });
 });
 

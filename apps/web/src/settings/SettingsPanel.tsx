@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { KeybindEditor } from '../input/KeybindEditor';
+import { useKeybindStore } from '../input/keybindStore';
 import { useCubeStore } from '../store/cubeStore';
 import { useReducedMotion, useSettingsStore } from '../store/settingsStore';
 import { useCubeTheme } from '../theme/ThemeContext';
@@ -20,9 +21,19 @@ export function SettingsPanel() {
   const toggleReducedMotion = useSettingsStore((s) => s.toggleReducedMotion);
   const { theme, setThemeId } = useCubeTheme();
   const [keybindsOpen, setKeybindsOpen] = useState(false);
+  const storageWasReset = useKeybindStore((s) => s.storageWasReset);
+  const dismissStorageNotice = useKeybindStore((s) => s.dismissStorageNotice);
 
   return (
     <div className="settings-panel" aria-label="Cube settings">
+      {storageWasReset && (
+        <p role="status" className="settings-panel__notice">
+          Your saved keybinds couldn&rsquo;t be loaded, so defaults were restored.
+          <button type="button" onClick={dismissStorageNotice}>
+            Dismiss
+          </button>
+        </p>
+      )}
       <div className="settings-panel__row">
         <button type="button" onClick={() => scramble(Date.now())}>
           Scramble
