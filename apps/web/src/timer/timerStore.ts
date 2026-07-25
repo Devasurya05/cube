@@ -10,7 +10,7 @@ import {
 import { putAttempt } from '../persistence/attemptsRepo';
 import type { Penalty, StoredAttempt } from '../persistence/db';
 import { useSessionStore } from '../sessions/sessionStore';
-import { useCubeStore } from '../store/cubeStore';
+import { newMoveLogEntriesSince, useCubeStore } from '../store/cubeStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { computeInspectionPenalty } from './inspectionPenalty';
 import { nextPhase, type TimerPhase } from './timerPhase';
@@ -39,7 +39,7 @@ interface TimerStoreState {
 // state: nothing renders from the raw event log directly (Timer.tsx only
 // needs phase/scrambleAlg/lastResult, all of which *are* reactive state
 // below), so keeping it here avoids re-render churn on every MOVE event —
-// mirrors scene/useStickerSwipeGesture.ts's non-reactive gesture bookkeeping.
+// mirrors scene/useStickerDragGesture.ts's non-reactive gesture bookkeeping.
 let attemptId: string | null = null;
 let attemptSessionId: string | null = null;
 let attemptEvents: AnyAttemptEvent[] = [];
@@ -69,12 +69,47 @@ function derivePenalty(events: readonly AnyAttemptEvent[], solved: boolean): Pen
   return 'OK';
 }
 
+/**
+ * Writes the current in-progress attempt (whatever `attemptEvents` holds
+ * right now) to IndexedDB under its existing id. Called both once at
+ * TIMER_STARTED and again after every recorded move (see
+ * `startRecordingMoves` below) — re-persisting on every move is what
+ * closes the "crash mid-solve loses move history" gap: previously this
+ * checkpoint was written exactly once, before any moves happened, so
+ * `attemptRecovery.ts`'s ATTEMPT_ABORTED recovery on next launch had
+ * nothing but the scramble to work with. Fire-and-forget (`void`), same as
+ * every other persistence call in this store — a write that loses a race
+ * with a crash is exactly the case ATTEMPT_ABORTED recovery already
+ * handles (the attempt is still recoverable from whatever the last
+ * successful write captured, one move's worth of loss at most instead of
+ * the whole solve). Cube state itself is deliberately *not* snapshotted
+ * here: it's fully reconstructible by replaying the already-persisted
+ * scramble + move history through cube-engine's pure `applyAlg`, and
+ * storing a redundant snapshot on every move would multiply this
+ * function's write cost for no capability gain (see docs/DECISIONS.md's
+ * Foundation Completion Pass entry for the full reasoning).
+ */
+function persistInProgressCheckpoint(): void {
+  if (!attemptId || !attemptSessionId || attemptCreatedAtWallClock === null) return;
+  void putAttempt({
+    id: attemptId,
+    sessionId: attemptSessionId,
+    events: [...attemptEvents],
+    createdAt: attemptCreatedAtWallClock,
+    status: 'in-progress',
+    timeMs: null,
+    penalty: 'OK',
+    resultMs: null,
+  });
+}
+
 function startRecordingMoves(fromSeq: number): void {
   let lastRecordedSeq = fromSeq - 1;
   moveLogUnsubscribe = useCubeStore.subscribe((state) => {
-    for (const entry of state.moveLog) {
-      if (entry.seq <= lastRecordedSeq) continue;
-      lastRecordedSeq = entry.seq;
+    const newEntries = newMoveLogEntriesSince(state.moveLog, lastRecordedSeq);
+    if (newEntries.length === 0) return;
+    lastRecordedSeq = newEntries[newEntries.length - 1]!.seq;
+    for (const entry of newEntries) {
       attemptEvents.push({
         id: newEventId(),
         type: 'MOVE',
@@ -82,6 +117,7 @@ function startRecordingMoves(fromSeq: number): void {
         payload: { move: formatAlg([entry.move]) },
       });
     }
+    persistInProgressCheckpoint();
   });
 }
 
@@ -176,21 +212,12 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
 
     useSettingsStore.getState().setInputSuppressed(false);
 
-    if (attemptId && attemptSessionId && attemptCreatedAtWallClock !== null) {
-      // Persist an in-progress checkpoint now, so a crash/reload mid-solve
-      // is recoverable as ATTEMPT_ABORTED (timer/attemptRecovery.ts)
-      // instead of vanishing or surfacing as a phantom result.
-      void putAttempt({
-        id: attemptId,
-        sessionId: attemptSessionId,
-        events: [...attemptEvents],
-        createdAt: attemptCreatedAtWallClock,
-        status: 'in-progress',
-        timeMs: null,
-        penalty: 'OK',
-        resultMs: null,
-      });
-    }
+    // Persist an in-progress checkpoint now (scramble + TIMER_STARTED, no
+    // moves yet), so a crash/reload before the first move is recoverable as
+    // ATTEMPT_ABORTED (timer/attemptRecovery.ts) instead of vanishing or
+    // surfacing as a phantom result. startRecordingMoves re-persists this
+    // same checkpoint after every subsequent move.
+    persistInProgressCheckpoint();
 
     startRecordingMoves(useCubeStore.getState().nextSeq);
     set({ phase: next });
@@ -244,12 +271,12 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
   },
 }));
 
-/** Read-only snapshot of the current attempt's event log so far — for tests/debugging. Empty when no attempt is in progress. */
+/** Read-only snapshot of the current attempt's event log so far — Timer.tsx's real, per-frame data source for the live inspection/running display (via timer/timerDisplay.ts), also used directly by tests. Empty when no attempt is in progress. */
 export function getCurrentAttemptEvents(): readonly AnyAttemptEvent[] {
   return [...attemptEvents];
 }
 
-/** Live elapsed ms since ATTEMPT_CREATED (t=0), for Timer.tsx's per-frame ticking display via timer/timerDisplay.ts. Deliberately not reactive store state — it changes every frame and nothing else needs to observe it. 0 when no attempt is in progress. */
+/** Live elapsed ms since ATTEMPT_CREATED (t=0) — Timer.tsx's real per-frame ticking-display source via timer/timerDisplay.ts. Deliberately not reactive store state: it changes up to 60 times a second and nothing needs a React re-render for every tick (Session 11 polish pass moved the ticking display itself off React state entirely — see Timer.tsx). 0 when no attempt is in progress. */
 export function getElapsedT(): number {
   return elapsedT();
 }

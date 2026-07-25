@@ -3,9 +3,9 @@ import { parseAlg } from 'cube-engine';
 import { ALL_MOVES, ALL_MOVE_IDS, moveFromId, moveId } from './moveIds';
 
 describe('moveIds', () => {
-  it('enumerates exactly the 27 moves of the v1 grammar (18 face turns + 9 rotations)', () => {
-    expect(ALL_MOVES).toHaveLength(27);
-    expect(new Set(ALL_MOVE_IDS).size).toBe(27);
+  it('enumerates exactly the 36 moves of the grammar (18 face turns + 9 slice moves + 9 rotations)', () => {
+    expect(ALL_MOVES).toHaveLength(36);
+    expect(new Set(ALL_MOVE_IDS).size).toBe(36);
   });
 
   it('every id round-trips through moveFromId back to an equivalent Move', () => {
@@ -24,7 +24,7 @@ describe('moveIds', () => {
   });
 
   it('moveFromId returns undefined for an unknown id', () => {
-    expect(moveFromId('M')).toBeUndefined();
+    expect(moveFromId('Rw')).toBeUndefined(); // wide moves stay out of the grammar (D-019)
     expect(moveFromId('')).toBeUndefined();
   });
 });

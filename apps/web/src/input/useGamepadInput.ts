@@ -1,8 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import type { Move } from 'cube-engine';
-import { useCubeStore } from '../store/cubeStore';
-import { useSettingsStore } from '../store/settingsStore';
-import { BUTTON_TO_MOVE_ID } from './gamepadBindings';
+import { dispatchMoveFromInput } from './dispatchMoveFromInput';
+import { DEFAULT_GAMEPAD_BINDINGS, MODIFIER_BUTTON } from './gamepadBindings';
 import { moveFromId } from './moveIds';
 
 function gamepadApiAvailable(): boolean {
@@ -25,10 +24,6 @@ function anyGamepadConnected(): boolean {
  * was already connected before the page loaded).
  */
 export function useGamepadInput(): void {
-  const dispatchMove = useCubeStore((s) => s.dispatchMove);
-  const dispatchMoveRef = useRef(dispatchMove);
-  dispatchMoveRef.current = dispatchMove;
-
   useEffect(() => {
     if (!gamepadApiAvailable()) return;
 
@@ -39,21 +34,37 @@ export function useGamepadInput(): void {
     const heldButtons = new Map<number, ReadonlySet<number>>();
 
     function poll(): void {
-      if (!useSettingsStore.getState().inputSuppressed) {
-        for (const pad of navigator.getGamepads()) {
-          if (!pad) continue;
-          const previouslyHeld = heldButtons.get(pad.index) ?? new Set<number>();
-          const nowHeld = new Set<number>();
-          pad.buttons.forEach((button, index) => {
-            if (!button.pressed) return;
-            nowHeld.add(index);
-            if (previouslyHeld.has(index)) return;
-            const moveId = BUTTON_TO_MOVE_ID.get(index);
-            const move: Move | undefined = moveId ? moveFromId(moveId) : undefined;
-            if (move) dispatchMoveRef.current(move);
-          });
-          heldButtons.set(pad.index, nowHeld);
-        }
+      // Held-button bookkeeping always runs, regardless of
+      // settingsStore.inputSuppressed — only the actual dispatch is gated,
+      // via dispatchMoveFromInput, same as keyboard input. This keeps
+      // `heldButtons` accurate across a suppressed window (e.g. a button
+      // held through inspection into the running phase is still correctly
+      // recognized as "already held," not a fresh press) without the
+      // suppression check needing its own bespoke bookkeeping path here.
+      for (const pad of navigator.getGamepads()) {
+        if (!pad) continue;
+        const previouslyHeld = heldButtons.get(pad.index) ?? new Set<number>();
+        const nowHeld = new Set<number>();
+        // Read once per pad per frame: which move a non-modifier button
+        // produces (plain or, if defined, the modified variant) depends
+        // on whether MODIFIER_BUTTON is held *at the moment* the other
+        // button transitions to pressed — same as Shift+key on a
+        // keyboard. The modifier itself is tracked (for consistency) but
+        // never looked up for its own dispatch, below.
+        const modifierHeld = pad.buttons[MODIFIER_BUTTON]?.pressed ?? false;
+        pad.buttons.forEach((button, index) => {
+          if (!button.pressed) return;
+          nowHeld.add(index);
+          if (index === MODIFIER_BUTTON) return; // pure modifier — never dispatches by itself
+          if (previouslyHeld.has(index)) return;
+          const binding = DEFAULT_GAMEPAD_BINDINGS.get(index);
+          const moveId = modifierHeld
+            ? (binding?.modified ?? binding?.unmodified)
+            : binding?.unmodified;
+          const move: Move | undefined = moveId ? moveFromId(moveId) : undefined;
+          if (move) dispatchMoveFromInput(move);
+        });
+        heldButtons.set(pad.index, nowHeld);
       }
       rafId = requestAnimationFrame(poll);
     }

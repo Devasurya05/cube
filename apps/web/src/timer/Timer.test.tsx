@@ -73,6 +73,17 @@ describe('Timer', () => {
     expect(screen.getByText(/release to start/i)).toBeInTheDocument();
   });
 
+  it('armed shows "Inspection overrun" once the 17s window passes, live, without re-arming', async () => {
+    render(<Timer />);
+    act(() => useTimerStore.getState().beginHold());
+    setClock(clock + 300);
+    act(() => useTimerStore.getState().holdThresholdReached());
+    expect(screen.queryByText(/inspection overrun/i)).not.toBeInTheDocument();
+
+    setClock(clock + 17_001);
+    await waitFor(() => expect(screen.getByText(/inspection overrun/i)).toBeInTheDocument());
+  });
+
   it('running ticks the elapsed stopwatch live', async () => {
     render(<Timer />);
     armAndRelease(1_000);

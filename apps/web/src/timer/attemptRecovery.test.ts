@@ -74,4 +74,31 @@ describe('recoverAbortedAttempts', () => {
     const recovered = await getAttempt('empty');
     expect(recovered!.events).toEqual([expect.objectContaining({ type: 'ATTEMPT_ABORTED', t: 0 })]);
   });
+
+  it('preserves move history made before the crash (Foundation Completion Pass — timerStore now re-checkpoints after every move, not just at TIMER_STARTED)', async () => {
+    await putAttempt(
+      attempt({
+        id: 'mid-solve',
+        events: [
+          ...attempt().events,
+          { id: 'e3', type: 'MOVE', t: 1_200, payload: { move: 'R' } },
+          { id: 'e4', type: 'MOVE', t: 1_450, payload: { move: "U'" } },
+        ],
+      }),
+    );
+    await recoverAbortedAttempts();
+    const recovered = await getAttempt('mid-solve');
+    expect(recovered!.status).toBe('aborted');
+    expect(recovered!.events.map((e) => e.type)).toEqual([
+      'ATTEMPT_CREATED',
+      'TIMER_STARTED',
+      'MOVE',
+      'MOVE',
+      'ATTEMPT_ABORTED',
+    ]);
+    expect(recovered!.events.filter((e) => e.type === 'MOVE').map((e) => e.payload)).toEqual([
+      { move: 'R' },
+      { move: "U'" },
+    ]);
+  });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { createSolvedState, isSolved, parseAlg } from 'cube-engine';
-import { useCubeStore } from './cubeStore';
+import { newMoveLogEntriesSince, useCubeStore } from './cubeStore';
 
 beforeEach(() => {
   useCubeStore.getState().reset();
@@ -90,5 +90,20 @@ describe('useCubeStore', () => {
 
     const newEntry = useCubeStore.getState().moveLog.at(-1)!;
     expect(newEntry.seq).toBeGreaterThan(highestSeqBeforeReset);
+  });
+});
+
+describe('newMoveLogEntriesSince', () => {
+  it('returns only entries with seq strictly greater than sinceSeq, in order', () => {
+    useCubeStore.getState().dispatchAlg(parseAlg("R U R' U'"));
+    const { moveLog } = useCubeStore.getState();
+
+    expect(newMoveLogEntriesSince(moveLog, -1)).toEqual(moveLog);
+    expect(newMoveLogEntriesSince(moveLog, moveLog[1]!.seq)).toEqual(moveLog.slice(2));
+    expect(newMoveLogEntriesSince(moveLog, moveLog.at(-1)!.seq)).toEqual([]);
+  });
+
+  it('returns an empty array for an empty log', () => {
+    expect(newMoveLogEntriesSince([], -1)).toEqual([]);
   });
 });

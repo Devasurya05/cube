@@ -29,7 +29,7 @@ beforeEach(() => {
 describe('useKeyboardInput', () => {
   it('dispatches the bound move for a plain keydown', () => {
     mountKeyboardInput();
-    pressKey('u');
+    pressKey('f');
     expect(isSolved(useCubeStore.getState().cubeState)).toBe(false);
     expect(useCubeStore.getState().moveLog).toHaveLength(1);
     expect(useCubeStore.getState().moveLog[0]!.move).toEqual({ base: 'U', suffix: undefined });
@@ -37,28 +37,28 @@ describe('useKeyboardInput', () => {
 
   it('dispatches the correct move for prime and double suffixes', () => {
     mountKeyboardInput();
-    pressKey('j'); // U'
+    pressKey('r'); // U'
     expect(useCubeStore.getState().moveLog[0]!.move).toEqual({ base: 'U', suffix: "'" });
-    pressKey('m'); // U2
+    pressKey('v'); // U2
     expect(useCubeStore.getState().moveLog[1]!.move).toEqual({ base: 'U', suffix: '2' });
   });
 
   it('ignores unbound keys', () => {
     mountKeyboardInput();
-    pressKey('1');
+    pressKey('4'); // '4' is deliberately unused by DEFAULT_KEY_BINDINGS (S/E use 1/2/3/8/9/0)
     expect(useCubeStore.getState().moveLog).toHaveLength(0);
   });
 
   it('ignores OS key-repeat so a held key does not flood the move log', () => {
     mountKeyboardInput();
-    pressKey('u', { repeat: true });
+    pressKey('f', { repeat: true });
     expect(useCubeStore.getState().moveLog).toHaveLength(0);
   });
 
   it('is suppressed while settingsStore.inputSuppressed is true', () => {
     mountKeyboardInput();
     useSettingsStore.getState().setInputSuppressed(true);
-    pressKey('u');
+    pressKey('f');
     expect(useCubeStore.getState().moveLog).toHaveLength(0);
   });
 
@@ -67,7 +67,7 @@ describe('useKeyboardInput', () => {
     const input = document.createElement('input');
     document.body.appendChild(input);
     input.focus();
-    pressKey('u');
+    pressKey('f');
     expect(useCubeStore.getState().moveLog).toHaveLength(0);
   });
 
@@ -77,14 +77,14 @@ describe('useKeyboardInput', () => {
     document.body.appendChild(input);
     input.focus();
     input.blur();
-    pressKey('u');
+    pressKey('f');
     expect(useCubeStore.getState().moveLog).toHaveLength(1);
   });
 
   it('reacts to a live rebind without remounting', () => {
     mountKeyboardInput();
-    useKeybindStore.getState().rebind('U', '1');
-    pressKey('1');
+    useKeybindStore.getState().rebind('U', '4');
+    pressKey('4');
     expect(useCubeStore.getState().moveLog).toHaveLength(1);
     expect(useCubeStore.getState().moveLog[0]!.move).toEqual({ base: 'U', suffix: undefined });
   });
@@ -110,7 +110,7 @@ describe('useKeyboardInput', () => {
   it('input-to-logical-state latency stays under one frame (ROADMAP.md Phase 3: <=16ms)', () => {
     mountKeyboardInput();
     const start = performance.now();
-    pressKey('u');
+    pressKey('f');
     const elapsed = performance.now() - start;
     expect(elapsed).toBeLessThan(16);
   });

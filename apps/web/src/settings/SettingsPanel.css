@@ -29,10 +29,20 @@
   border-radius: 4px;
   padding: 0.25rem 0.4rem;
   font: inherit;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.1s ease;
 }
 
-.settings-panel button:hover {
+.settings-panel button:hover,
+.settings-panel select:hover {
   background: #2a2b33;
+  border-color: #45464f;
+}
+
+.settings-panel button:active {
+  transform: scale(0.96);
 }
 
 .settings-panel .keybind-editor {

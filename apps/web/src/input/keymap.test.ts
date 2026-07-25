@@ -8,7 +8,7 @@ import {
 } from './keymap';
 
 describe('DEFAULT_KEY_BINDINGS', () => {
-  it('binds every one of the 27 moves to a unique key', () => {
+  it('binds every one of the 36 moves to a unique key', () => {
     const ids = Object.keys(DEFAULT_KEY_BINDINGS);
     expect(new Set(ids)).toEqual(new Set(ALL_MOVE_IDS));
     const keys = Object.values(DEFAULT_KEY_BINDINGS);
@@ -23,6 +23,33 @@ describe('DEFAULT_KEY_BINDINGS', () => {
 
   it('parses as a valid KeyBindingsDoc', () => {
     expect(() => KeyBindingsSchema.parse(defaultKeyBindingsDoc())).not.toThrow();
+  });
+
+  it('uses every letter of the alphabet exactly once (ergonomic redesign, Foundation Completion Pass)', () => {
+    const letters = Object.values(DEFAULT_KEY_BINDINGS).filter((k) => /^[a-z]$/.test(k));
+    expect(new Set(letters).size).toBe(26);
+    expect([...new Set(letters)].sort().join('')).toBe('abcdefghijklmnopqrstuvwxyz');
+  });
+
+  it('puts the two most-used moves (U, R) on the two touch-typing anchor keys, split across hands', () => {
+    // f and j are the only two keys with a physical home-position bump on
+    // a real keyboard — the fastest keys to find and return to blind. See
+    // keymap.ts's doc comment (rule 3) for the full rationale.
+    expect(DEFAULT_KEY_BINDINGS.U).toBe('f');
+    expect(DEFAULT_KEY_BINDINGS.R).toBe('j');
+  });
+
+  it("puts each base's plain form on the home row, prime on top, double on bottom", () => {
+    // Spot-checks rule 2 (frequency -> row) against the physical QWERTY
+    // row each key sits in, for a representative sample of bases.
+    const HOME_ROW = new Set(['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';']);
+    const TOP_ROW = new Set(['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p']);
+    const BOTTOM_ROW = new Set(['z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '/']);
+    for (const base of ['U', 'R', 'L', 'F', 'D', 'B'] as const) {
+      expect(HOME_ROW.has(DEFAULT_KEY_BINDINGS[base]!)).toBe(true);
+      expect(TOP_ROW.has(DEFAULT_KEY_BINDINGS[`${base}'`]!)).toBe(true);
+      expect(BOTTOM_ROW.has(DEFAULT_KEY_BINDINGS[`${base}2`]!)).toBe(true);
+    }
   });
 });
 

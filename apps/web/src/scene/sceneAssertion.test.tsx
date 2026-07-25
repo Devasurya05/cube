@@ -105,10 +105,11 @@ describe('Cube scene matches serialize() output', () => {
   });
 
   const FACE_BASES: readonly MoveBase[] = ['U', 'D', 'L', 'R', 'F', 'B'];
+  const SLICE_BASES: readonly MoveBase[] = ['M', 'E', 'S'];
   const ROTATION_BASES: readonly MoveBase[] = ['x', 'y', 'z'];
   const SUFFIXES: readonly MoveSuffix[] = [undefined, "'", '2'];
 
-  for (const base of [...FACE_BASES, ...ROTATION_BASES]) {
+  for (const base of [...FACE_BASES, ...SLICE_BASES, ...ROTATION_BASES]) {
     for (const suffix of SUFFIXES) {
       const label = `${base}${suffix ?? ''}`;
       it(`single move ${label}: rendered scene matches serialize() after the turn completes`, async () => {

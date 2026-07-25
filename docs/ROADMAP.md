@@ -44,7 +44,7 @@
 - [ ] Coverage ≥ 90% lines / ≥ 90% branches (minimum gate), enforced in Vitest config; 95% lines is the long-term target.
 - [ ] `serialize(createSolvedState())` equals the exact solved string in `ARCHITECTURE.md` §3.2.
 - [ ] Known-answer tests pass: at least 5 hand-verified scramble→state fixtures (e.g., the state after `R U R' U'` matches a manually derived facelet string) and at least 3 published algorithm identities (e.g., the 6× repetition of `R U R' U'` is identity).
-- [ ] `parseAlg` throws typed errors on `M`, `Rw`, `u`, empty tokens, and garbage; error messages name the offending token.
+- [ ] `parseAlg` accepts `M`/`E`/`S` (docs/DECISIONS.md D-019) and throws typed errors on `Rw`, `u`, empty tokens, and garbage; error messages name the offending token.
 - [ ] `validateAttempt` accepts a synthetic valid attempt and rejects each of: non-solved final state, non-monotonic `t`, sub-500 ms solve, malformed move, scramble/seed mismatch — one test per rejection reason.
 - [ ] Grep-proof purity: `Date.now`, `performance.now`, `Math.random`, `setTimeout`, `window`, `document`, `process.env` appear nowhere in `packages/cube-engine/src`.
 - [ ] The package builds and its test suite also runs under Deno (one CI job) to guarantee Edge Function compatibility ahead of Phase 5.
@@ -52,7 +52,7 @@
 **Failure & Rollback Triggers**
 
 - MUST NOT add any rendering, DOM, React, persistence, or networking code to this package — if a task seems to need it here, the design is wrong; stop and re-read §3.
-- MUST NOT implement slice/wide moves, NxN generality, random-state scrambling, or a solver.
+- MUST NOT implement wide moves, multi-layer notation, NxN generality, random-state scrambling, or a solver. Slice moves (M E S) were added post-Phase-1 per `docs/DECISIONS.md` D-019 — the exclusion above no longer covers them.
 - MUST NOT change the public API surface of §3.4 without escalation; internal helpers stay unexported.
 - If any property test reveals a state-model flaw: fix the model now, before Phase 2 — do not paper over it with special cases.
 

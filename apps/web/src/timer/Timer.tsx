@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   computeTimerDisplay,
   formatElapsedMs,
@@ -17,41 +17,62 @@ const HINTS: Record<TimerPhase, string> = {
   stopped: 'Hold Space for your next solve',
 };
 
+function isTickingPhase(phase: TimerPhase): boolean {
+  return phase === 'inspecting' || phase === 'armed' || phase === 'running';
+}
+
 /**
  * The WCA-style timer surface (ARCHITECTURE.md §8): scramble, a live
- * inspection countdown / elapsed stopwatch (ticked via requestAnimationFrame,
- * reading timer/timerStore.ts's non-reactive getElapsedT() rather than
- * putting per-frame state in the store), and the last result. All display
- * math is delegated to the pure, independently-tested timer/timerDisplay.ts
- * — this component only renders. Keyboard control is wired separately via
- * useTimerKeys.ts (mounted once near the app root, like useKeyboardInput).
+ * inspection countdown / elapsed stopwatch, and the last result. All
+ * display math is delegated to the pure, independently-tested
+ * timer/timerDisplay.ts — this component only renders. Keyboard control is
+ * wired separately via useTimerKeys.ts (mounted once near the app root,
+ * like useKeyboardInput).
+ *
+ * The ticking number itself is written directly to the DOM from inside the
+ * requestAnimationFrame loop (`displayRef`), not through React state —
+ * during a running solve this fires ~60 times a second, and routing it
+ * through `setState` would re-render the whole Timer subtree every frame
+ * for the whole solve. Same rationale, same pattern, as
+ * scene/useTurnAnimation.ts's `angleRef` (Session 11 polish pass). The
+ * inspection-overrun flag stays real React state (`overrun`) because it
+ * only actually changes value once per attempt (false -> true, at most) —
+ * React bails out of re-rendering on a same-value `setState`, so calling
+ * it every tick costs nothing until the one frame it actually flips.
  */
 export function Timer() {
   const phase = useTimerStore((s) => s.phase);
   const scrambleAlg = useTimerStore((s) => s.scrambleAlg);
   const lastResult = useTimerStore((s) => s.lastResult);
-  const [, forceTick] = useState(0);
+  const displayRef = useRef<HTMLParagraphElement>(null);
+  const [overrun, setOverrun] = useState(false);
 
   useEffect(() => {
-    if (phase !== 'inspecting' && phase !== 'armed' && phase !== 'running') return undefined;
+    if (!isTickingPhase(phase)) return undefined;
     let rafId: number;
     const tick = (): void => {
-      forceTick((n) => n + 1);
+      const display = computeTimerDisplay(phase, getCurrentAttemptEvents(), getElapsedT());
+      if (displayRef.current) {
+        displayRef.current.textContent = formatMainDisplay(phase, display, lastResult);
+      }
+      setOverrun(display.inspectionRemainingMs !== null && display.inspectionRemainingMs < 0);
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [phase]);
+  }, [phase, lastResult]);
 
+  // Only reached on an actual React render (mount, or a real phase/
+  // scrambleAlg/lastResult transition) — the ticking loop above updates
+  // the DOM directly in between, without re-rendering.
   const display = computeTimerDisplay(phase, getCurrentAttemptEvents(), getElapsedT());
-  const overrun = display.inspectionRemainingMs !== null && display.inspectionRemainingMs < 0;
   const showScramble = (phase === 'inspecting' || phase === 'armed') && scrambleAlg;
 
   return (
     <div className={`timer timer--${phase}`}>
       {showScramble ? <p className="timer__scramble">{scrambleAlg}</p> : null}
 
-      <p className="timer__display" aria-hidden="true">
+      <p className="timer__display" aria-hidden="true" ref={displayRef}>
         {formatMainDisplay(phase, display, lastResult)}
       </p>
 

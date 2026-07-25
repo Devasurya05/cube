@@ -83,11 +83,12 @@ Piece indexing and the facelet serialization order follow the Kociemba conventio
 
 ```
 move     := base suffix?
-base     := 'U'|'D'|'L'|'R'|'F'|'B'|'x'|'y'|'z'
+base     := 'U'|'D'|'L'|'R'|'F'|'B'|'M'|'E'|'S'|'x'|'y'|'z'
 suffix   := "'" | '2'
 ```
 
-- Face moves and whole-cube rotations (`x y z`) are the **entire** v1 grammar. Slice moves (`M E S`), wide moves (`Rw`), and multi-layer notation MUST NOT be implemented in the current roadmap — `parseAlg` MUST throw a typed `InvalidAlgError` on them. The grammar carries a `GRAMMAR_VERSION` constant so it can be extended later without ambiguity.
+- Face moves, slice moves (`M E S`), and whole-cube rotations (`x y z`) are the **entire** grammar (`GRAMMAR_VERSION = 2`, `docs/DECISIONS.md` D-019 — slice moves were added after the initial v1 grammar shipped; `GRAMMAR_VERSION` exists specifically so this kind of extension is unambiguous to consumers). Wide moves (`Rw`), multi-layer notation, and anything specific to cubes larger than 3×3 MUST NOT be implemented — `parseAlg` MUST throw a typed `InvalidAlgError` on them.
+- Slice moves follow the standard WCA convention: `M` follows `L`'s rotation direction, `E` follows `D`'s, `S` follows `F`'s. They affect only edges and centers — no corner ever has a zero coordinate on any axis, so corners are structurally untouched by any slice move.
 - Keybinds map to **fixed faces** (pressing the R key always turns the physical R face regardless of camera angle). View-relative input is out of scope.
 
 ### 3.4 Public API (exact surface — do not add exports without a `DECISIONS.md` entry)
@@ -165,7 +166,7 @@ Rules: events are appended in strictly non-decreasing `t` order; an event log is
 ## 5. Rendering Layer (`apps/web`)
 
 - **One-way data flow, no exceptions:** input handlers dispatch actions → the Zustand store applies engine functions to produce new immutable state → R3F components read the store and render. Rendering code MUST NOT call `applyMove`, mutate store state, or write to the event log. The renderer is a pure observer.
-- **Logical state leads, animation follows.** Dispatching a move updates `CubeState` synchronously. The animation layer maintains its own queue of pending visual turns and interpolates toward the logical state. Default turn animation: 120 ms; when >2 turns are queued, animation duration compresses (halves per queued turn, floor 30 ms); with `prefers-reduced-motion` or the reduced-motion setting, animation duration is 0. Animation state (in-flight rotation angles) lives inside the R3F layer only and never touches the store.
+- **Logical state leads, animation follows.** Dispatching a move updates `CubeState` synchronously. The animation layer maintains its own queue of pending visual turns and interpolates toward the logical state. Default turn animation: 90 ms, eased (ease-out cubic — fast start, decelerating finish); when >1 turn is queued, animation duration compresses (halves per queued turn beyond the first, floor 30 ms); with `prefers-reduced-motion` or the reduced-motion setting, animation duration is 0 (`docs/DECISIONS.md` D-020 — tuned down from the original 120 ms/linear/compress-beyond-2 during the Session 11 polish pass). Animation state (in-flight rotation angles) lives inside the R3F layer only and never touches the store.
 - **No partial states in the engine.** `CubeState` only ever represents settled configurations; a cube mid-turn is a rendering artifact.
 - Three.js resources (geometries, materials, textures) MUST be created once and reused; anything created dynamically MUST be disposed. The Phase 2 checklist includes a leak test.
 - Visual theming (colors, materials, environment) is data-driven from a typed `CubeTheme` object from day one — this is the entire "cosmetics-ready" architecture. No store, no entitlement system, no payment scaffolding.
@@ -180,11 +181,11 @@ Rules: events are appended in strictly non-decreasing `t` order; an event log is
 
 ## 7. Input & Keybinds
 
-- Default keymap ships in code as a typed constant (based on the de-facto cubing-simulator layout; the exact table is defined in Phase 3 and documented in `apps/web/README.md`).
+- Default keymap ships in code as a typed constant, designed around hand ergonomics (finger strength, home-row priority, anchor-key placement, hand alternation for common triggers — not letter-matching or a borrowed simulator convention); the exact table and rationale are documented in `apps/web/README.md` (`docs/DECISIONS.md`, the ergonomic-redesign entry).
 - Custom keybinds: one key → one action, enforced at edit time (conflict detection MUST reject a binding that would duplicate a key, with a visible message naming the conflicting action).
 - Import/export as JSON, Zod-validated on import; invalid files are rejected with a human-readable error and MUST NOT partially apply.
 - Keybinds fire on `keydown`, respect no modifier combinations in v1 (single printable keys + Space/arrows only), and are suppressed while any text input is focused.
-- Touch: swipe-on-sticker turns the corresponding face; drag-on-background orbits the camera. Mouse: identical semantics.
+- Touch/mouse: dragging a sticker continuously rotates its layer 1:1 with the pointer (raycast onto the layer's own rotation plane, not raw 2D screen deltas), committing to the corresponding move past a threshold angle or on a fast flick, or springing back to zero otherwise; drag-on-background orbits the camera; two-finger touch orbits regardless of where either finger lands. Mouse: identical semantics (single-pointer drag behaves exactly like one-finger touch). Full design rationale in `docs/DECISIONS.md`'s Foundation Completion Pass entry.
 - Gamepad: a connected controller's buttons/d-pad map to moves through the same binding table as the keyboard (Gamepad API, polled per animation frame). No analog-stick camera control, no haptics, no per-controller profiles in v1 — buttons-to-moves only, reusing the Phase 3 conflict-detection and suppression rules as-is.
 
 ## 8. Timer & Statistics

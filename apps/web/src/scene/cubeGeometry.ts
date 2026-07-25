@@ -123,6 +123,12 @@ const MOVE_GENERATORS: Record<MoveBase, MoveGenerator> = {
   R: { axis: 'x', sign: -1, affects: (p) => p.x === 1 },
   F: { axis: 'z', sign: -1, affects: (p) => p.z === 1 },
   B: { axis: 'z', sign: 1, affects: (p) => p.z === -1 },
+  // Slice moves (docs/DECISIONS.md D-019) — must stay in exact lockstep
+  // with packages/cube-engine/src/moveTables.ts's GENERATORS (same
+  // drift-guard concern as the original 6+3, see cubeGeometry.test.ts).
+  M: { axis: 'x', sign: 1, affects: (p) => p.x === 0 },
+  E: { axis: 'y', sign: 1, affects: (p) => p.y === 0 },
+  S: { axis: 'z', sign: -1, affects: (p) => p.z === 0 },
   x: { axis: 'x', sign: -1, affects: () => true },
   y: { axis: 'y', sign: -1, affects: () => true },
   z: { axis: 'z', sign: -1, affects: () => true },

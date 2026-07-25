@@ -4,13 +4,39 @@ import { useKeybindStore } from './keybindStore';
 import { isValidKeyToken } from './keymap';
 import './KeybindEditor.css';
 
-function keyLabel(key: string): string {
+const ARROW_KEY_GLYPHS: Readonly<Record<string, string>> = {
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+};
+
+/** Shared with `controls/ControlsReference.tsx` — the one place a bound key's display glyph is computed, so both surfaces show the arrow-key glyphs identically. */
+export function keyLabel(key: string): string {
   if (key === ' ') return 'Space';
-  return key;
+  return ARROW_KEY_GLYPHS[key] ?? key;
 }
 
+const SLICE_BASES: ReadonlySet<string> = new Set(['M', 'E', 'S']);
+const ROTATION_BASES: ReadonlySet<string> = new Set(['x', 'y', 'z']);
+
+type Section = 'Face turns' | 'Slice moves' | 'Cube rotations';
+
+/** Which section a move id belongs in — every base is a single character, so `id[0]` is the base regardless of suffix. Purely presentational grouping of the existing, already base-then-suffix-ordered ALL_MOVE_IDS; no change to the underlying move/key data model. */
+function sectionFor(id: string): Section {
+  const base = id.charAt(0);
+  if (SLICE_BASES.has(base)) return 'Slice moves';
+  if (ROTATION_BASES.has(base)) return 'Cube rotations';
+  return 'Face turns';
+}
+
+/** ALL_MOVE_IDS grouped into its 3 sections, computed once at module load (the grouping is static — it only depends on which moves exist, not on any per-render state). */
+const SECTIONS: ReadonlyArray<{ readonly label: Section; readonly ids: readonly string[] }> = (
+  ['Face turns', 'Slice moves', 'Cube rotations'] as const
+).map((label) => ({ label, ids: ALL_MOVE_IDS.filter((id) => sectionFor(id) === label) }));
+
 /**
- * Keybind editor (ARCHITECTURE.md §7 / ROADMAP.md Phase 3): lists all 27
+ * Keybind editor (ARCHITECTURE.md §7 / ROADMAP.md Phase 3): lists all 36
  * moves, lets the user capture a new key per move with inline conflict
  * rejection, and exports/imports the whole keymap as Zod-validated JSON.
  * Every mutation goes through `useKeybindStore`, which only ever applies a
@@ -107,32 +133,37 @@ export function KeybindEditor() {
         </p>
       )}
 
-      <ul className="keybind-editor__list">
-        {ALL_MOVE_IDS.map((id) => (
-          <li key={id} className="keybind-editor__row">
-            <span className="keybind-editor__move">{id}</span>
-            {listeningFor === id ? (
-              <input
-                className="keybind-editor__capture"
-                autoFocus
-                readOnly
-                value="Press a key…"
-                onKeyDown={(event) => handleCaptureKeyDown(event, id)}
-                onBlur={() => setListeningFor(null)}
-                aria-label={`Press a key to bind to move ${id}`}
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={() => startListening(id)}
-                aria-label={`Rebind move ${id}, currently bound to ${keyLabel(bindings[id] ?? '')}`}
-              >
-                {keyLabel(bindings[id] ?? '')}
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+      {SECTIONS.map(({ label, ids }) => (
+        <div key={label} className="keybind-editor__section">
+          <h4 className="keybind-editor__section-heading">{label}</h4>
+          <ul className="keybind-editor__list">
+            {ids.map((id) => (
+              <li key={id} className="keybind-editor__row">
+                <span className="keybind-editor__move">{id}</span>
+                {listeningFor === id ? (
+                  <input
+                    className="keybind-editor__capture"
+                    autoFocus
+                    readOnly
+                    value="Press a key…"
+                    onKeyDown={(event) => handleCaptureKeyDown(event, id)}
+                    onBlur={() => setListeningFor(null)}
+                    aria-label={`Press a key to bind to move ${id}`}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => startListening(id)}
+                    aria-label={`Rebind move ${id}, currently bound to ${keyLabel(bindings[id] ?? '')}`}
+                  >
+                    {keyLabel(bindings[id] ?? '')}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
 
       {conflictError !== null && (
         <p role="alert" className="keybind-editor__error">

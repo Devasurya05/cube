@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ControlsReference } from '../controls/ControlsReference';
 import { KeybindEditor } from '../input/KeybindEditor';
 import { useKeybindStore } from '../input/keybindStore';
 import { useCubeStore } from '../store/cubeStore';
@@ -26,6 +27,7 @@ export function SettingsPanel() {
   const dismissSettingsStorageNotice = useSettingsStore((s) => s.dismissStorageNotice);
   const { theme, setThemeId } = useCubeTheme();
   const [keybindsOpen, setKeybindsOpen] = useState(false);
+  const [controlsRefOpen, setControlsRefOpen] = useState(false);
   const storageWasReset = useKeybindStore((s) => s.storageWasReset);
   const dismissStorageNotice = useKeybindStore((s) => s.dismissStorageNotice);
   const timerPhase = useTimerStore((s) => s.phase);
@@ -84,12 +86,20 @@ export function SettingsPanel() {
         </label>
         <button
           type="button"
+          onClick={() => setControlsRefOpen((open) => !open)}
+          aria-expanded={controlsRefOpen}
+        >
+          Controls {controlsRefOpen ? '▲' : '▼'}
+        </button>
+        <button
+          type="button"
           onClick={() => setKeybindsOpen((open) => !open)}
           aria-expanded={keybindsOpen}
         >
           Keybinds {keybindsOpen ? '▲' : '▼'}
         </button>
       </div>
+      {controlsRefOpen ? <ControlsReference /> : null}
       {keybindsOpen ? <KeybindEditor /> : null}
     </div>
   );

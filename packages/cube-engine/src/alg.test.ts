@@ -16,9 +16,18 @@ describe('parseAlg', () => {
     ]);
   });
 
-  it('throws a typed, token-naming error on slice move M', () => {
-    expect(() => parseAlg('R M U')).toThrow(InvalidAlgError);
-    expect(() => parseAlg('R M U')).toThrow(/M/);
+  it('parses slice moves M, E, S with all three suffix forms (docs/DECISIONS.md D-019)', () => {
+    expect(parseAlg("M M' M2 E E' E2 S S' S2")).toEqual([
+      { base: 'M', suffix: undefined },
+      { base: 'M', suffix: "'" },
+      { base: 'M', suffix: '2' },
+      { base: 'E', suffix: undefined },
+      { base: 'E', suffix: "'" },
+      { base: 'E', suffix: '2' },
+      { base: 'S', suffix: undefined },
+      { base: 'S', suffix: "'" },
+      { base: 'S', suffix: '2' },
+    ]);
   });
 
   it('throws a typed, token-naming error on wide move Rw', () => {

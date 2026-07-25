@@ -27,6 +27,7 @@
   font-size: 3.5rem;
   font-weight: 600;
   line-height: 1.1;
+  transition: color 0.15s ease;
 }
 
 .timer--armed .timer__display {

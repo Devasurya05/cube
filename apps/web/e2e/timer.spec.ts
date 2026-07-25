@@ -89,7 +89,7 @@ test.describe('timer keyboard control', () => {
     await page.keyboard.up(' ');
     await expect(hint).toHaveText(/press space, enter, or escape to stop/i);
 
-    await page.keyboard.press('u'); // U move on the default keymap
+    await page.keyboard.press('f'); // U move on the default keymap
     await expect(hint).toHaveText(/press space, enter, or escape to stop/i);
   });
 });

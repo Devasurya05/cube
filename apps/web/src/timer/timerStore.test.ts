@@ -1,7 +1,11 @@
 import { isSolved, invertAlg, parseAlg, validateAttempt, type Move } from 'cube-engine';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getAttemptsForSession, getInProgressAttempts } from '../persistence/attemptsRepo';
+import {
+  getAttempt,
+  getAttemptsForSession,
+  getInProgressAttempts,
+} from '../persistence/attemptsRepo';
 import { _resetDbForTests } from '../persistence/db';
 import { useSessionStore } from '../sessions/sessionStore';
 import { useCubeStore } from '../store/cubeStore';
@@ -155,6 +159,46 @@ describe('useTimerStore move recording while running', () => {
       'R',
       "U'",
     ]);
+  });
+
+  it('re-persists the in-progress checkpoint after every move, so a crash mid-solve does not lose move history (Foundation Completion Pass)', async () => {
+    armAndRelease(1_000);
+
+    const [rMove] = parseAlg('R') as [Move];
+    useCubeStore.getState().dispatchMove(rMove);
+
+    // The checkpoint write is fire-and-forget (void putAttempt(...)), so
+    // wait for it to land rather than asserting synchronously.
+    await vi.waitFor(async () => {
+      const [inProgress] = await getInProgressAttempts();
+      expect(inProgress?.events.map((e) => e.type)).toEqual([
+        'ATTEMPT_CREATED',
+        'INSPECTION_STARTED',
+        'TIMER_STARTED',
+        'MOVE',
+      ]);
+    });
+
+    const [uPrimeMove] = parseAlg("U'") as [Move];
+    useCubeStore.getState().dispatchMove(uPrimeMove);
+
+    await vi.waitFor(async () => {
+      const [inProgress] = await getInProgressAttempts();
+      expect(inProgress?.events.map((e) => e.type)).toEqual([
+        'ATTEMPT_CREATED',
+        'INSPECTION_STARTED',
+        'TIMER_STARTED',
+        'MOVE',
+        'MOVE',
+      ]);
+    });
+
+    const [inProgress] = await getInProgressAttempts();
+    expect(inProgress!.status).toBe('in-progress');
+    // A crash right now would recover exactly this record — confirms the
+    // real end-to-end property, not just that a write happened.
+    const recovered = await getAttempt(inProgress!.id);
+    expect(recovered!.events.filter((e) => e.type === 'MOVE')).toHaveLength(2);
   });
 });
 

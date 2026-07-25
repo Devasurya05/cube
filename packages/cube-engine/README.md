@@ -101,38 +101,54 @@ is used uniformly. `eo[i]` is 0 or 1.
 
 ## 5. Center indexing (`cc`, length 6)
 
-Follows face order directly: `0=U, 1=R, 2=F, 3=D, 4=L, 5=B`. Only whole-
-cube rotations (`x`/`y`/`z`) move centers; face turns leave `cc` unchanged
-(a face turn's own center sits on the rotation axis, a fixed point).
+Follows face order directly: `0=U, 1=R, 2=F, 3=D, 4=L, 5=B`. Whole-cube
+rotations (`x`/`y`/`z`) and slice moves (`M`/`E`/`S`) move centers; a face
+turn (`U D L R F B`) leaves `cc` unchanged (a face turn's own center sits
+on the rotation axis, a fixed point — see §6).
 
 ## 6. Move grammar and rotation convention
 
-Grammar (`ARCHITECTURE.md` §3.3): `move := base suffix?`, base one of
-`U D L R F B x y z`, suffix optional `'` or `2`.
+Grammar (`ARCHITECTURE.md` §3.3, `GRAMMAR_VERSION = 2` — `docs/DECISIONS.md`
+D-019): `move := base suffix?`, base one of `U D L R F B M E S x y z`,
+suffix optional `'` or `2`.
 
 "Clockwise viewed from outside face X" (the WCA definition of a face
 turn) is implemented as a quarter turn about X's own axis. Derived via
 the standard right-hand-rule cyclic pairing (rotation about +x sends y
 toward z; about +y sends z toward x; about +z sends x toward y):
 
-| Move | Axis | Sign (θ)                                  |
-| ---- | ---- | ----------------------------------------- |
-| R    | x    | -90°                                      |
-| L    | x    | +90°                                      |
-| U    | y    | -90°                                      |
-| D    | y    | +90°                                      |
-| F    | z    | -90°                                      |
-| B    | z    | +90°                                      |
-| x    | x    | -90° (matches R, extended to every layer) |
-| y    | y    | -90° (matches U, extended to every layer) |
-| z    | z    | -90° (matches F, extended to every layer) |
+| Move | Axis | Sign (θ)                                  | `affects` (which facelets move) |
+| ---- | ---- | ----------------------------------------- | ------------------------------- |
+| R    | x    | -90°                                      | `x === 1`                       |
+| L    | x    | +90°                                      | `x === -1`                      |
+| U    | y    | -90°                                      | `y === 1`                       |
+| D    | y    | +90°                                      | `y === -1`                      |
+| F    | z    | -90°                                      | `z === 1`                       |
+| B    | z    | +90°                                      | `z === -1`                      |
+| M    | x    | +90° (matches L — "M follows L")          | `x === 0`                       |
+| E    | y    | +90° (matches D — "E follows D")          | `y === 0`                       |
+| S    | z    | -90° (matches F — "S follows F")          | `z === 0`                       |
+| x    | x    | -90° (matches R, extended to every layer) | all                             |
+| y    | y    | -90° (matches U, extended to every layer) | all                             |
+| z    | z    | -90° (matches F, extended to every layer) | all                             |
 
 Every rotation formula above was cross-checked at least two independent
 ways (clockwise-viewed-from-outside picture reasoning, and the analytic
 `(y,z)->(z,-y)`-style formula) before being trusted — see `src/geometry.ts`
 and `src/moveTables.ts`. `x`/`y`/`z` extend the same quarter-turn to every
 parallel layer (not just one), since a whole-cube rotation is definitionally
-"turn every layer on that axis the same way at once."
+"turn every layer on that axis the same way at once." `M`/`E`/`S` follow
+the same generic mechanism as every other base (a single `{axis, sign,
+affects(position)}` predicate swept over all 54 facelets, `moveTables.ts`
+§7) — their `affects` predicate simply matches the zero-coordinate plane
+on their axis instead of ±1, which requires no new machinery and
+automatically, correctly excludes every corner (no corner ever has a zero
+coordinate on any axis). Verified independently in
+`knownAnswer.test.ts`: since a whole-cube rotation is exactly its axis's
+three disjoint layers turning together, `x` must equal `R`, `L'`, `M'`
+combined (and symmetrically for `y`/`z`) — this identity is checked
+against `x`/`y`/`z`'s own already-exhaustively-tested behavior, so a wrong
+sign on `M`/`E`/`S` would fail it immediately.
 
 **A residual, harmless ambiguity:** these formulas were derived
 independently rather than checked against an external reference, so there
@@ -175,6 +191,11 @@ arrangement) and unreachable states via:
   across all 9 generators.
 - **Corner twist sum ≡ 0 (mod 3)**.
 - **Edge flip sum ≡ 0 (mod 2)**.
+
+Adding slice moves (`M E S`, D-019) required no changes here: they are,
+group-theoretically, products of the existing six face-turn generators,
+so no state they produce is reachable at all _except_ via states these
+checks already correctly validate.
 
 ## 9. Bundled case dataset (`src/caseData.json`)
 

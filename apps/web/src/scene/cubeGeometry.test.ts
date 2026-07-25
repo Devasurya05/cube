@@ -168,7 +168,20 @@ describe('cross-check against real engine behavior (drift guard)', () => {
     return { x: Math.round(p.x) + 0, y: Math.round(p.y) + 0, z: Math.round(p.z) + 0 };
   }
 
-  const ALL_BASES: readonly MoveBase[] = ['U', 'D', 'L', 'R', 'F', 'B', 'x', 'y', 'z'];
+  const ALL_BASES: readonly MoveBase[] = [
+    'U',
+    'D',
+    'L',
+    'R',
+    'F',
+    'B',
+    'M',
+    'E',
+    'S',
+    'x',
+    'y',
+    'z',
+  ];
 
   it.each(ALL_BASES)('%s: moveAffectsPosition/moveAxis/turnAngle match applyMove', (base) => {
     // A scrambled (not solved) starting state: every piece keeps a unique

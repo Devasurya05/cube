@@ -26,6 +26,21 @@ export interface MoveLogEntry {
 // entries, so trimming the oldest ones is safe once the log outgrows this.
 const MOVE_LOG_CAP = 512;
 
+/**
+ * Every `moveLog` entry with `seq` strictly greater than `sinceSeq`, in
+ * order. The one piece of logic both of `moveLog`'s independent consumers
+ * need — scene/useTurnAnimation.ts (which entries to animate next) and
+ * timer/timerStore.ts (which entries to record as MOVE events) — each
+ * used to hand-roll this same filter separately. Shared here so there's
+ * exactly one definition of "what counts as a new entry."
+ */
+export function newMoveLogEntriesSince(
+  moveLog: readonly MoveLogEntry[],
+  sinceSeq: number,
+): readonly MoveLogEntry[] {
+  return moveLog.filter((e) => e.seq > sinceSeq);
+}
+
 interface CubeStoreState {
   readonly cubeState: CubeState;
   readonly moveLog: readonly MoveLogEntry[];

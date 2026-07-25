@@ -3,7 +3,7 @@ import { parseAlg } from './alg.js';
 import { serialize } from './facelet.js';
 import { applyAlg, applyMove } from './moves.js';
 import { createSolvedState, isSolved } from './state.js';
-import type { Move } from './types.js';
+import type { CubeState, Move } from './types.js';
 
 const SOLVED_FACELETS = 'UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB';
 
@@ -63,6 +63,101 @@ describe('known-answer fixtures', () => {
     ];
     const state = applyAlg(createSolvedState(), alg);
     expect(serialize(state)[20]).toBe('R');
+  });
+});
+
+/**
+ * Slice move fixtures (docs/DECISIONS.md D-019). `M`/`E`/`S`'s axis/sign
+ * were hand-derived from the WCA "follows L / D / F" convention, not
+ * copied from a reference implementation — these fixtures independently
+ * verify that derivation rather than just asserting whatever the code
+ * happens to produce.
+ */
+describe('slice move fixtures (M, E, S)', () => {
+  it('M, E, and S never touch any corner (cp/co unchanged) — they have no facelet with a zero coordinate on any corner', () => {
+    const solved = createSolvedState();
+    for (const base of ['M', 'E', 'S'] as const) {
+      const state = applyMove(solved, { base, suffix: undefined });
+      expect(state.cp).toEqual(solved.cp);
+      expect(state.co).toEqual(solved.co);
+    }
+  });
+
+  it('M2/E2/S2 each break solved (they are real, non-trivial moves)', () => {
+    const solved = createSolvedState();
+    for (const base of ['M', 'E', 'S'] as const) {
+      expect(isSolved(applyMove(solved, { base, suffix: '2' }))).toBe(false);
+    }
+  });
+
+  /**
+   * Derived identity, not a memorized cubing fact: a whole-cube rotation
+   * is definitionally "every layer on that axis turning together," so it
+   * must equal the product of that axis's three independent layers (outer
+   * pair + slice), each corrected to the whole-rotation's own sign
+   * convention. x/y/z are already exhaustively tested elsewhere; using
+   * them here as the known-good side of the equation is what makes this a
+   * real check on M/E/S's new sign values, not a tautology — a wrong sign
+   * on any of the three fails this immediately.
+   */
+  function expectDisjointLayersComposeToRotation(
+    rotation: Move,
+    layers: readonly Move[],
+    label: string,
+  ): void {
+    const solved = createSolvedState();
+    const viaRotation = applyMove(solved, rotation);
+    const viaLayers = applyAlg(solved, layers);
+    expect(serialize(viaLayers), label).toBe(serialize(viaRotation));
+  }
+
+  it("identity: x equals R, L', M' combined (x's sign matches R directly; L and M both need inverting to match)", () => {
+    expectDisjointLayersComposeToRotation(
+      { base: 'x', suffix: undefined },
+      [
+        { base: 'R', suffix: undefined },
+        { base: 'L', suffix: "'" },
+        { base: 'M', suffix: "'" },
+      ],
+      "x = R, L', M'",
+    );
+  });
+
+  it("identity: y equals U, D', E' combined (y's sign matches U directly; D and E both need inverting to match)", () => {
+    expectDisjointLayersComposeToRotation(
+      { base: 'y', suffix: undefined },
+      [
+        { base: 'U', suffix: undefined },
+        { base: 'D', suffix: "'" },
+        { base: 'E', suffix: "'" },
+      ],
+      "y = U, D', E'",
+    );
+  });
+
+  it("identity: z equals F, B', S combined (z's sign matches F and S directly; only B needs inverting)", () => {
+    expectDisjointLayersComposeToRotation(
+      { base: 'z', suffix: undefined },
+      [
+        { base: 'F', suffix: undefined },
+        { base: 'B', suffix: "'" },
+        { base: 'S', suffix: undefined },
+      ],
+      "z = F, B', S",
+    );
+  });
+
+  it('published algorithm: the H-perm (M2 U M2 U2 M2 U M2) is self-inverse — a product of two disjoint edge-pair swaps', () => {
+    // H-perm swaps the UF<->UB and UL<->UR edge pairs and touches nothing
+    // else. Two disjoint transpositions squared is always identity — this
+    // holds regardless of any external reference, given the algorithm's
+    // well-documented effect (a "pure edge-swap" PLL case).
+    const hPerm = parseAlg('M2 U M2 U2 M2 U M2');
+    let state: CubeState = createSolvedState();
+    state = applyAlg(state, hPerm);
+    expect(isSolved(state)).toBe(false);
+    state = applyAlg(state, hPerm);
+    expect(isSolved(state)).toBe(true);
   });
 });
 

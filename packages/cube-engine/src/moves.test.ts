@@ -4,7 +4,7 @@ import { applyAlg, applyMove, invertAlg, invertMove } from './moves.js';
 import { createSolvedState, isSolved } from './state.js';
 import type { Move, MoveBase } from './types.js';
 
-const BASES: MoveBase[] = ['U', 'D', 'L', 'R', 'F', 'B', 'x', 'y', 'z'];
+const BASES: MoveBase[] = ['U', 'D', 'L', 'R', 'F', 'B', 'M', 'E', 'S', 'x', 'y', 'z'];
 const SUFFIXES: Array<Move['suffix']> = [undefined, "'", '2'];
 
 describe('applyMove / invertMove', () => {

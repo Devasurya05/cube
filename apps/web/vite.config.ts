@@ -52,19 +52,25 @@ export default defineConfig({
       // ARCHITECTURE.md §10's 80%-lines floor targets non-component logic.
       // Excluded here: test files; type-only files with no executable
       // lines (theme/types.ts); the React bootstrap entrypoint (main.tsx);
-      // and two files that need a real WebGL/Canvas context jsdom doesn't
+      // and two files that need a real WebGL/Canvas context (and, for the
+      // gesture hook, real requestAnimationFrame + pointer-event delivery
+      // — confirmed absent in this project's Browser-pane environment,
+      // Foundation Completion Pass, docs/DECISIONS.md) that jsdom doesn't
       // provide — CubeScene.tsx (Canvas/lighting/OrbitControls
-      // composition) and useStickerSwipeGesture.ts (needs a real
-      // `useThree()` camera to project screen-space swipe directions) —
-      // both verified manually via the dev server instead (see
-      // docs/TASKS.md). The actual swipe-resolution math these call into
-      // (resolveSwipe.ts) is pure and fully unit-tested independently.
+      // composition) and useStickerDragGesture.ts (needs a real
+      // `useThree()` camera + raycaster to track a drag on a rotation
+      // plane) — both verified as far as this environment allows (dev
+      // -server console/state checks) rather than end-to-end (see
+      // docs/TASKS.md). The pure geometry/decision logic these call into
+      // (resolveSwipe.ts, dragTurn.ts, turnHandoff.ts) is fully unit
+      // -tested independently, including a numeric cross-check against
+      // cubeGeometry.ts's own rotateAboutAxis as ground truth.
       exclude: [
         'src/**/*.test.{ts,tsx}',
         'src/theme/types.ts',
         'src/main.tsx',
         'src/scene/CubeScene.tsx',
-        'src/scene/useStickerSwipeGesture.ts',
+        'src/scene/useStickerDragGesture.ts',
       ],
       thresholds: {
         lines: 80,

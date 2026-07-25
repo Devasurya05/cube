@@ -116,6 +116,63 @@ describe('useGamepadInput', () => {
     expect(useCubeStore.getState().moveLog).toHaveLength(0);
   });
 
+  it('dispatches plain slice moves M, E, and S from their default buttons when the modifier is not held (docs/DECISIONS.md D-019)', () => {
+    pads = [makeGamepad(0, [9])]; // start -> M
+    mount();
+    tick();
+    expect(useCubeStore.getState().moveLog[0]!.move).toEqual({ base: 'M', suffix: undefined });
+
+    pads = [makeGamepad(0, [10])]; // left stick click -> E
+    tick();
+    expect(useCubeStore.getState().moveLog[1]!.move).toEqual({ base: 'E', suffix: undefined });
+
+    pads = [makeGamepad(0, [11])]; // right stick click -> S
+    tick();
+    expect(useCubeStore.getState().moveLog[2]!.move).toEqual({ base: 'S', suffix: undefined });
+  });
+
+  it("dispatches M', E', and S' when their button is pressed while the modifier (button 8) is held", () => {
+    pads = [makeGamepad(0, [8, 9])]; // modifier + start -> M'
+    mount();
+    tick();
+    expect(useCubeStore.getState().moveLog[0]!.move).toEqual({ base: 'M', suffix: "'" });
+
+    pads = [makeGamepad(0, [8, 10])]; // modifier + left stick click -> E'
+    tick();
+    expect(useCubeStore.getState().moveLog[1]!.move).toEqual({ base: 'E', suffix: "'" });
+
+    pads = [makeGamepad(0, [8, 11])]; // modifier + right stick click -> S'
+    tick();
+    expect(useCubeStore.getState().moveLog[2]!.move).toEqual({ base: 'S', suffix: "'" });
+  });
+
+  it('the modifier button never dispatches a move by itself, pressed alone or released alone', () => {
+    pads = [makeGamepad(0, [8])]; // modifier alone
+    mount();
+    tick();
+    expect(useCubeStore.getState().moveLog).toHaveLength(0);
+    pads = [makeGamepad(0, [])]; // release
+    tick();
+    expect(useCubeStore.getState().moveLog).toHaveLength(0);
+  });
+
+  it('holding the modifier does not change a button with no modified variant (e.g. L stays L)', () => {
+    pads = [makeGamepad(0, [8, 4])]; // modifier + left bumper (L, no modified form)
+    mount();
+    tick();
+    expect(useCubeStore.getState().moveLog[0]!.move).toEqual({ base: 'L', suffix: undefined });
+  });
+
+  it('pressing the modifier after a button is already held does not retroactively re-dispatch it as modified', () => {
+    pads = [makeGamepad(0, [9])]; // start pressed first, unmodified -> M
+    mount();
+    tick();
+    expect(useCubeStore.getState().moveLog).toHaveLength(1);
+    pads = [makeGamepad(0, [8, 9])]; // modifier now also held, start still held (not a fresh press)
+    tick();
+    expect(useCubeStore.getState().moveLog).toHaveLength(1); // no re-dispatch
+  });
+
   it('is suppressed while settingsStore.inputSuppressed is true', () => {
     pads = [makeGamepad(0, [4])];
     mount();

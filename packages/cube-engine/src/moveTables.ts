@@ -31,6 +31,15 @@ const GENERATORS: Record<MoveBase, GeneratorSpec> = {
   R: { axis: 'x', sign: -1, affects: (p) => p.x === 1 },
   F: { axis: 'z', sign: -1, affects: (p) => p.z === 1 },
   B: { axis: 'z', sign: 1, affects: (p) => p.z === -1 },
+  // Slice moves (docs/DECISIONS.md D-019): the layer between a face pair,
+  // by WCA convention rotating the same direction as the named face it
+  // "follows" — M follows L, E follows D, S follows F. Each `affects`
+  // predicate is the zero-coordinate plane on that axis; corners never
+  // have a zero coordinate on any axis, so they're automatically and
+  // correctly excluded with no special-casing (see README.md §6).
+  M: { axis: 'x', sign: 1, affects: (p) => p.x === 0 },
+  E: { axis: 'y', sign: 1, affects: (p) => p.y === 0 },
+  S: { axis: 'z', sign: -1, affects: (p) => p.z === 0 },
   x: { axis: 'x', sign: -1, affects: () => true },
   y: { axis: 'y', sign: -1, affects: () => true },
   z: { axis: 'z', sign: -1, affects: () => true },
@@ -70,7 +79,7 @@ function buildPermutation(spec: GeneratorSpec): number[] {
   return perm;
 }
 
-const BASES: readonly MoveBase[] = ['U', 'D', 'L', 'R', 'F', 'B', 'x', 'y', 'z'];
+const BASES: readonly MoveBase[] = ['U', 'D', 'L', 'R', 'F', 'B', 'M', 'E', 'S', 'x', 'y', 'z'];
 
 function buildAllPermutations(): Record<MoveBase, readonly number[]> {
   const table = {} as Record<MoveBase, readonly number[]>;

@@ -30,15 +30,16 @@ describe('resolveSwipe', () => {
     expect(move).toEqual({ base: 'R', suffix: "'" });
   });
 
-  it('returns null for a swipe pointing further into the lattice extreme the piece already occupies', () => {
-    // The URF corner (z=1) is already at the front-most row; no single
-    // quarter turn of R can move it further toward +z (its two reachable
-    // neighbors are URB and DRF — see resolveSwipe's doc comment on why
-    // plain/prime displacements are always perpendicular, never opposite).
-    // Forcing a "least-bad" choice here would visibly turn the wrong way
-    // relative to the swipe, so this is treated as no match.
+  it('resolves rather than rejecting a swipe pointing further into the lattice extreme the piece already occupies (Foundation Completion Pass: corner dead zone closed)', () => {
+    // The URF corner (z=1) is already at the front-most row — the old
+    // net-chord model rejected this outright (see docs/DECISIONS.md's
+    // Foundation Completion Pass entry). The new tangent-direction model
+    // asks a different question — "which rotation moves *this exact
+    // point* toward +z right now" — which has a real answer: R' (hand
+    // -verified: primeTangent at (1,1,1) for axis x is (0,-1,1), whose z
+    // component is positive, matching this swipe).
     const move = resolveSwipe(faceGrid('U').normal, { x: 1, y: 1, z: 1 }, { x: 0, y: 0, z: 1 });
-    expect(move).toBeNull();
+    expect(move).toEqual({ base: 'R', suffix: "'" });
   });
 
   it('a known fixture: a horizontal swipe on the R-face sticker of the UR edge resolves to U', () => {
@@ -49,21 +50,28 @@ describe('resolveSwipe', () => {
     expect(move?.base).toBe('U');
   });
 
-  it('returns null for a swipe direction the touched piece is not part of the corresponding layer for', () => {
-    // The UR edge (1,1,0) is not part of any F/B layer (z=0); a vertical
-    // (rowDir, y-axis) swipe on its R-face sticker would target F/B, which
-    // this specific piece can't resolve to.
+  it('resolves a vertical swipe on the UR edge to a slice move now that M/E/S exist (Foundation Completion Pass: edge dead zone closed)', () => {
+    // The UR edge (1,1,0) has a zero z-coordinate — under the pre-D-019
+    // grammar there was no move for this axis at all (returned null).
+    // Now it resolves to the S slice move that shares the z-axis (hand
+    // -verified: primeTangent at (1,1,0) for axis z is (1,-1,0), whose y
+    // component is negative, so this rowDir swipe — (0,1,0) — picks S').
     const move = resolveSwipe(faceGrid('R').normal, { x: 1, y: 1, z: 0 }, { x: 0, y: 1, z: 0 });
-    expect(move).toBeNull();
+    expect(move).toEqual({ base: 'S', suffix: "'" });
   });
 
-  it('returns null when touching a face-center cubie (ambiguous on both candidate axes)', () => {
-    for (const dir of [faceGrid('R').rowDir, faceGrid('R').colDir]) {
-      expect(resolveSwipe(faceGrid('R').normal, { x: 1, y: 0, z: 0 }, dir)).toBeNull();
-    }
+  it('resolves a face-center sticker to a slice move on both candidate axes (Foundation Completion Pass: center dead zone closed)', () => {
+    // The R-face center (1,0,0) has a zero coordinate on both non-normal
+    // axes (y and z) — every candidate direction used to be a dead zone
+    // (the whole reason M/E/S are needed to resolve a center touch at
+    // all). Both now resolve to a real slice move.
+    const rowMove = resolveSwipe(faceGrid('R').normal, { x: 1, y: 0, z: 0 }, faceGrid('R').rowDir);
+    expect(rowMove?.base).toBe('S');
+    const colMove = resolveSwipe(faceGrid('R').normal, { x: 1, y: 0, z: 0 }, faceGrid('R').colDir);
+    expect(colMove?.base).toBe('E');
   });
 
-  it('exhaustively: for every face, every one of its 9 stickers, and all 4 candidate swipe directions, a resolved move animates in exactly the swiped direction', () => {
+  it('exhaustively: every face, every sticker, and all 4 candidate directions resolve to a move whose early-turn motion follows the swipe (no dead zones)', () => {
     let resolvedCount = 0;
     let nullCount = 0;
 
@@ -89,25 +97,23 @@ describe('resolveSwipe', () => {
             }
             resolvedCount++;
 
-            const angle = turnAngle(move);
+            // Sample early in the real turn (15% of the way through the
+            // resolved move's own turnAngle) rather than the full 90°/180°
+            // net displacement — the net endpoint is a poor proxy for "did
+            // this follow the drag" (that's precisely what broke the old
+            // model at lattice extremes); the early motion is what a live
+            // grab-and-follow drag actually shows the user, and is
+            // computed here independently of resolveSwipe's own internal
+            // closed-form tangent formula (via the full rotateAboutAxis
+            // path the animation loop itself uses), so this is a real
+            // cross-check, not a restatement of the implementation.
+            const angle = turnAngle(move) * 0.15;
             const rotated = rotateAboutAxis(position, moveAxis(move.base), angle);
             const displacement: Vec3 = {
               x: rotated.x - position.x,
               y: rotated.y - position.y,
               z: rotated.z - position.z,
             };
-
-            // The displacement must have a positive component in the
-            // swiped direction — i.e. the animated turn visually follows
-            // the swipe, not the opposite way and not some unrelated axis.
-            // Note this does NOT mean displacement is exactly parallel to
-            // `dir`: a touched corner's 90°-rotation displacement always
-            // is (adjacent corners of a square differ in exactly one
-            // sign), but a touched *edge* piece's displacement is
-            // diagonal relative to its own swipe (edge midpoints of a
-            // square move to an adjacent edge midpoint, which is a
-            // diagonal step) — still the closest a single quarter turn can
-            // get, and still positively aligned, just not parallel.
             const dotProduct =
               displacement.x * dir.x + displacement.y * dir.y + displacement.z * dir.z;
             expect(dotProduct).toBeGreaterThan(0);
@@ -116,11 +122,15 @@ describe('resolveSwipe', () => {
       }
     }
 
-    // Sanity check the exhaustive sweep actually exercised both branches
-    // (216 total combinations: 6 faces * 9 stickers * 4 directions).
-    expect(resolvedCount + nullCount).toBe(6 * 9 * 4);
-    expect(resolvedCount).toBeGreaterThan(0);
-    expect(nullCount).toBeGreaterThan(0);
+    // Every one of the 216 combinations (6 faces * 9 stickers * 4
+    // directions) now resolves — the direct, exhaustive evidence that the
+    // Foundation Completion Pass closed all three diagnosed dead zones
+    // (corner, edge, center). geometrically guaranteed: `dominantAxis`
+    // can only return null if the swiped direction were parallel to the
+    // touched face's own normal, which none of rowDir/colDir/their
+    // negations ever are.
+    expect(resolvedCount).toBe(6 * 9 * 4);
+    expect(nullCount).toBe(0);
   });
 });
 

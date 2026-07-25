@@ -4,7 +4,7 @@ import { applyQuarterTurn } from './moveTables.js';
 import { createSolvedState, isSolved } from './state.js';
 import type { MoveBase } from './types.js';
 
-const BASES: MoveBase[] = ['U', 'D', 'L', 'R', 'F', 'B', 'x', 'y', 'z'];
+const BASES: MoveBase[] = ['U', 'D', 'L', 'R', 'F', 'B', 'M', 'E', 'S', 'x', 'y', 'z'];
 
 describe('applyQuarterTurn', () => {
   it('every base move applied 4 times returns to solved', () => {
@@ -32,7 +32,7 @@ describe('applyQuarterTurn', () => {
   });
 
   it('a single face turn breaks solved; a single whole-cube rotation does not', () => {
-    for (const base of ['U', 'D', 'L', 'R', 'F', 'B'] as MoveBase[]) {
+    for (const base of ['U', 'D', 'L', 'R', 'F', 'B', 'M', 'E', 'S'] as MoveBase[]) {
       expect(isSolved(applyQuarterTurn(createSolvedState(), base))).toBe(false);
     }
     for (const base of ['x', 'y', 'z'] as MoveBase[]) {

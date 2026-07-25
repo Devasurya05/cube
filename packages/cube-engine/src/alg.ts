@@ -1,7 +1,20 @@
 import { InvalidAlgError } from './errors.js';
 import type { Move, MoveBase, MoveSuffix } from './types.js';
 
-const VALID_BASES: ReadonlySet<string> = new Set(['U', 'D', 'L', 'R', 'F', 'B', 'x', 'y', 'z']);
+const VALID_BASES: ReadonlySet<string> = new Set([
+  'U',
+  'D',
+  'L',
+  'R',
+  'F',
+  'B',
+  'M',
+  'E',
+  'S',
+  'x',
+  'y',
+  'z',
+]);
 
 function isMoveBase(s: string): s is MoveBase {
   return VALID_BASES.has(s);
@@ -24,7 +37,7 @@ export function parseAlg(s: string): Move[] {
     if (!isMoveBase(base)) {
       throw new InvalidAlgError(
         token,
-        `unknown move base "${base}" — only U, D, L, R, F, B, x, y, z are supported`,
+        `unknown move base "${base}" — only U, D, L, R, F, B, M, E, S, x, y, z are supported`,
       );
     }
 

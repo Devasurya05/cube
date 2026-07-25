@@ -23,14 +23,27 @@
   gap: 0.4rem;
 }
 
+.keybind-editor__section + .keybind-editor__section {
+  margin-top: 0.6rem;
+}
+
+.keybind-editor__section-heading {
+  margin: 0 0 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #7a7b85;
+}
+
 .keybind-editor__list {
   list-style: none;
-  margin: 0.5rem 0 0;
+  margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
   gap: 0.3rem;
-  max-height: 14rem;
+  max-height: 10rem;
   overflow-y: auto;
 }
 
@@ -65,10 +78,19 @@
   border-radius: 4px;
   padding: 0.15rem 0.3rem;
   font: inherit;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.1s ease;
 }
 
 .keybind-editor__row button:hover {
   background: #2a2b33;
+  border-color: #45464f;
+}
+
+.keybind-editor__row button:active {
+  transform: scale(0.96);
 }
 
 .keybind-editor__capture {
@@ -85,6 +107,14 @@
   border-radius: 4px;
   padding: 0.25rem 0.4rem;
   font: inherit;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.keybind-editor__import:hover {
+  background: #2a2b33;
+  border-color: #45464f;
 }
 
 .keybind-editor__import input[type='file'] {
@@ -101,10 +131,19 @@
   border-radius: 4px;
   padding: 0.25rem 0.4rem;
   font: inherit;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.1s ease;
 }
 
 .keybind-editor__header > .keybind-editor__actions > button:hover {
   background: #2a2b33;
+  border-color: #45464f;
+}
+
+.keybind-editor__header > .keybind-editor__actions > button:active {
+  transform: scale(0.96);
 }
 
 .keybind-editor__error {

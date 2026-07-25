@@ -1,5 +1,8 @@
-/** Grammar version for `parseAlg`/`formatAlg` — see ARCHITECTURE.md §3.3. */
-export const GRAMMAR_VERSION = 1;
+/** Grammar version for `parseAlg`/`formatAlg` — see ARCHITECTURE.md §3.3.
+ * v2 (docs/DECISIONS.md D-019) added slice moves (M E S) to v1's face
+ * turns + whole-cube rotations. Wide moves, multi-layer notation, and
+ * anything specific to cubes larger than 3x3 remain out of scope. */
+export const GRAMMAR_VERSION = 2;
 
 export interface CubeState {
   readonly cp: ReadonlyArray<number>; // corner permutation, length 8
@@ -9,7 +12,7 @@ export interface CubeState {
   readonly cc: ReadonlyArray<number>; // center permutation, length 6
 }
 
-export type MoveBase = 'U' | 'D' | 'L' | 'R' | 'F' | 'B' | 'x' | 'y' | 'z';
+export type MoveBase = 'U' | 'D' | 'L' | 'R' | 'F' | 'B' | 'M' | 'E' | 'S' | 'x' | 'y' | 'z';
 export type MoveSuffix = "'" | '2' | undefined;
 
 export interface Move {

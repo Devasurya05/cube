@@ -82,6 +82,15 @@ describe('SettingsPanel', () => {
     expect(screen.queryByText('Keybinds', { selector: 'h3' })).not.toBeInTheDocument();
   });
 
+  it('the controls reference is collapsed by default and expands on toggle', () => {
+    renderPanel();
+    expect(screen.queryByLabelText('Controls reference')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /controls/i }));
+    expect(screen.getByLabelText('Controls reference')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /controls/i }));
+    expect(screen.queryByLabelText('Controls reference')).not.toBeInTheDocument();
+  });
+
   it('shows no storage notice by default', () => {
     renderPanel();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();

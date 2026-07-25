@@ -9,7 +9,7 @@ beforeEach(() => {
 
 describe('findConflict', () => {
   it('returns null when the key is free', () => {
-    expect(findConflict(DEFAULT_KEY_BINDINGS, 'U', 'v')).toBeNull();
+    expect(findConflict(DEFAULT_KEY_BINDINGS, 'U', '4')).toBeNull();
   });
 
   it('returns the owning moveId when the key is already bound to another move', () => {
@@ -27,13 +27,15 @@ describe('useKeybindStore', () => {
   });
 
   it('rebind succeeds for a free key and persists it', () => {
-    const result = useKeybindStore.getState().rebind('U', '1');
+    // '4' is deliberately unused by DEFAULT_KEY_BINDINGS (the ergonomic
+    // layout uses 1/2/3/8/9/0 for S/E, leaving 4-7 free).
+    const result = useKeybindStore.getState().rebind('U', '4');
     expect(result).toEqual({ ok: true });
-    expect(useKeybindStore.getState().bindings.U).toBe('1');
+    expect(useKeybindStore.getState().bindings.U).toBe('4');
 
     const stored = JSON.parse(localStorage.getItem('cube.keybindings')!);
     expect(stored.schemaVersion).toBe(KEYBINDINGS_SCHEMA_VERSION);
-    expect(stored.bindings.U).toBe('1');
+    expect(stored.bindings.U).toBe('4');
   });
 
   it('rebind rejects a key already used by another move and leaves state unchanged', () => {
@@ -49,21 +51,21 @@ describe('useKeybindStore', () => {
   });
 
   it('resetToDefault restores the defaults after a rebind', () => {
-    useKeybindStore.getState().rebind('U', '1');
+    useKeybindStore.getState().rebind('U', '4');
     useKeybindStore.getState().resetToDefault();
     expect(useKeybindStore.getState().bindings).toEqual(DEFAULT_KEY_BINDINGS);
   });
 
   it('export then import round-trips to an identical keymap', () => {
-    useKeybindStore.getState().rebind('U', '1');
+    useKeybindStore.getState().rebind('U', '4');
     const exported = useKeybindStore.getState().exportToJson();
 
     useKeybindStore.getState().resetToDefault();
-    expect(useKeybindStore.getState().bindings.U).not.toBe('1');
+    expect(useKeybindStore.getState().bindings.U).not.toBe('4');
 
     const result = useKeybindStore.getState().importFromJson(exported);
     expect(result).toEqual({ ok: true });
-    expect(useKeybindStore.getState().bindings.U).toBe('1');
+    expect(useKeybindStore.getState().bindings.U).toBe('4');
   });
 
   it('importFromJson rejects malformed JSON text and changes nothing', () => {
@@ -109,12 +111,12 @@ describe('loadStoredBindings', () => {
       'cube.keybindings',
       JSON.stringify({
         schemaVersion: KEYBINDINGS_SCHEMA_VERSION,
-        bindings: { ...DEFAULT_KEY_BINDINGS, U: '1' },
+        bindings: { ...DEFAULT_KEY_BINDINGS, U: '4' },
       }),
     );
     const loaded = loadStoredBindings();
     expect(loaded.wasReset).toBe(false);
-    expect(loaded.bindings.U).toBe('1');
+    expect(loaded.bindings.U).toBe('4');
   });
 
   it('reports a reset and falls back to defaults for malformed JSON text', () => {
@@ -146,10 +148,10 @@ describe('useKeybindStore storage notice', () => {
 
 describe('moveIdForKey', () => {
   it('finds the move bound to a given key', () => {
-    expect(moveIdForKey(DEFAULT_KEY_BINDINGS, 'u')).toBe('U');
+    expect(moveIdForKey(DEFAULT_KEY_BINDINGS, 'f')).toBe('U');
   });
 
   it('returns undefined for an unbound key', () => {
-    expect(moveIdForKey(DEFAULT_KEY_BINDINGS, '1')).toBeUndefined();
+    expect(moveIdForKey(DEFAULT_KEY_BINDINGS, '4')).toBeUndefined();
   });
 });

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { Move } from 'cube-engine';
+import { dispatchMoveFromInput } from './input/dispatchMoveFromInput';
 import { useGamepadInput } from './input/useGamepadInput';
 import { useKeyboardInput } from './input/useKeyboardInput';
 import { recoverAbortedAttempts } from './timer/attemptRecovery';
@@ -10,13 +10,10 @@ import { SessionPanel } from './sessions/SessionPanel';
 import { useSessionStore } from './sessions/sessionStore';
 import { SettingsPanel } from './settings/SettingsPanel';
 import { SolvedAnnouncer } from './status/SolvedAnnouncer';
-import { useCubeStore } from './store/cubeStore';
-import { useSettingsStore } from './store/settingsStore';
 import { ThemeProvider } from './theme/ThemeContext';
 import './App.css';
 
 export function App() {
-  const dispatchMove = useCubeStore((s) => s.dispatchMove);
   useKeyboardInput();
   useGamepadInput();
   useTimerKeys();
@@ -29,21 +26,15 @@ export function App() {
     void recoverAbortedAttempts().then(() => useSessionStore.getState().initialize());
   }, []);
 
-  // Touch/mouse sticker-swipe input (scene/useStickerSwipeGesture.ts) calls
-  // this callback directly and has no reason to know about the timer —
-  // suppression is enforced here, at the same composition boundary that
-  // already owns the dispatchMove wiring, mirroring how
-  // input/useKeyboardInput.ts and input/useGamepadInput.ts each check
-  // settingsStore.inputSuppressed themselves before dispatching.
-  function handleStickerMove(move: Move): void {
-    if (useSettingsStore.getState().inputSuppressed) return;
-    dispatchMove(move);
-  }
-
   return (
     <ThemeProvider>
       <div className="app">
-        <CubeScene onStickerMove={handleStickerMove} />
+        {/* Touch/mouse drag input (scene/useStickerDragGesture.ts)
+            calls this directly and has no reason to know about the timer —
+            dispatchMoveFromInput is the same shared gate keyboard and
+            gamepad input use, so all three input methods enforce
+            settingsStore.inputSuppressed identically, in one place. */}
+        <CubeScene onStickerMove={dispatchMoveFromInput} />
         <Timer />
         <SessionPanel />
         <SettingsPanel />

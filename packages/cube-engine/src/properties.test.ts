@@ -5,7 +5,7 @@ import { createRng } from './prng.js';
 import { cloneState, createSolvedState } from './state.js';
 import type { CubeState, Move, MoveBase } from './types.js';
 
-const BASES: readonly MoveBase[] = ['U', 'D', 'L', 'R', 'F', 'B', 'x', 'y', 'z'];
+const BASES: readonly MoveBase[] = ['U', 'D', 'L', 'R', 'F', 'B', 'M', 'E', 'S', 'x', 'y', 'z'];
 const SUFFIXES: ReadonlyArray<Move['suffix']> = [undefined, "'", '2'];
 const ITERATIONS = 10_000;
 
